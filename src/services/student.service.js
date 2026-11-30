@@ -17,6 +17,7 @@ import { parseImportFile } from "../utils/csvParser.js";
 import { createStudentSchema } from "../validations/student.validation.js";
 import * as auditService from "../utils/auditService.js";
 import { StudyPlan, Assessment, Submission } from "../models/LMS.js";
+import { TeacherAssignment } from "../models/TeacherAssignment.js";
 import { buildVisibilityFilter } from "./lms.service.js";
 import { Payment } from "../models/paymentModel.js";
 import { Attendance } from "../models/Attendance.js";
@@ -945,7 +946,6 @@ export const getStudentSelfOverview = async (user) => {
     schoolId: student.schoolId,
     studentId: student._id,
   })
-    .live()
     .populate("teacherId", "name avatar assignedClasses")
     .lean();
 

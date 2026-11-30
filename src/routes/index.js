@@ -18,6 +18,7 @@ import { notificationRoute } from './notification.routes.js';
 import { parentMessageRoute } from './parentMessage.routes.js';
 import { parentRoute } from './parent.routes.js';
 import lmsStudentRoute from './lmsStudent.routes.js';
+import aiTutorRoute from './aiTutor.routes.js';
 import { teacherRoute } from './teacher.routes.js';
 import lmsRoute from './lms.routes.js';
 import { settingsRoute } from './settings.routes.js';
@@ -88,6 +89,8 @@ router.use('/', parentMessageRoute);
 // `parent.routes.js` owns the register and the report card.
 router.use('/pay', parentRoute);
 router.use('/pay', lmsStudentRoute);
+router.use('/pay', aiTutorRoute);
+router.use('/', aiTutorRoute);
 
 // Student Community — posts, comments, clubs, events, chat.
 // Mounted at `/community` because that is what the frontend calls it, and it is a

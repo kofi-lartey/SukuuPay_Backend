@@ -151,3 +151,8 @@ export const WEBHOOK_AUTH_ENFORCED =
 
 export const GHANA_SCHOOLS_API_URL = process.env.GHANA_SCHOOLS_API_URL || '';
 export const GHANA_SCHOOLS_API_KEY = process.env.GHANA_SCHOOLS_API_KEY || '';
+
+export const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+export const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
+export const KILO_API_KEY = process.env.KILO_API_KEY || '';
+export const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || '';
