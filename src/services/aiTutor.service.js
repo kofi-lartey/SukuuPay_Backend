@@ -16,6 +16,11 @@ const resolveLesson = async (lessonId, studyPlanId, lessonIndex) => {
   if (studyPlanId) {
     const plan = await LmsStudyPlan.findById(studyPlanId).lean();
     if (plan) {
+      // Try to find lesson by ID first
+      if (lessonId) {
+        const byId = (plan.lessons || []).find((l) => String(l._id) === String(lessonId));
+        if (byId) return { title: byId.title, content: byId.content || "", studyPlanId: plan._id };
+      }
       const idx = Number.isInteger(lessonIndex) ? lessonIndex : 0;
       const l = (plan.lessons || [])[idx];
       if (l) return { title: l.title, content: l.content || "", studyPlanId: plan._id };
@@ -102,7 +107,7 @@ const resolveStudent = async ({ token, studentId }) => {
   return student;
 };
 
-export const askTutor = async ({ token, studentId, lessonId, studyPlanId, lessonIndex, question }) => {
+export const askTutor = async ({ token, studentId, lessonId, studyPlanId, lessonIndex, question, socraticMode }) => {
   const student = await resolveStudent({ token, studentId });
 
   const date = todayKey();
@@ -113,7 +118,9 @@ export const askTutor = async ({ token, studentId, lessonId, studyPlanId, lesson
   const lessonTitle = lesson?.title || "";
   const lessonContent = lesson?.content || "";
 
-  const prompt = `You are an AI tutor. Lesson: ${lessonTitle}\n${lessonContent}\n\nStudent question: ${question}\n\nProvide a helpful answer and a short summary.`;
+  const prompt = socraticMode
+    ? `You are an AI tutor using Socratic (guided) mode. Lesson: ${lessonTitle}\n${lessonContent}\n\nStudent question: ${question}\n\nGuide the student with hints and questions rather than giving the direct answer. Provide a helpful answer and a short summary.`
+    : `You are an AI tutor. Lesson: ${lessonTitle}\n${lessonContent}\n\nStudent question: ${question}\n\nProvide a helpful answer and a short summary.`;
 
   let answer = "";
   let provider = "";
