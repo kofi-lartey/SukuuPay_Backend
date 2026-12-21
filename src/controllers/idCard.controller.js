@@ -12,6 +12,7 @@ import {
 import { streamCsv } from "../utils/csvWriter.js";
 import { sheetGeometry } from "../utils/idCardSheet.js";
 
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 // ── GET /id-cards/batch/:batchId/pdf — download a generated batch PDF ──────
 export const getIdCardBatchPdfController = async (req, res) => {
   try {
@@ -36,7 +37,7 @@ export const getIdCardBatchPdfController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -57,7 +58,7 @@ export const createIdCardBatchController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -78,7 +79,7 @@ export const getStudentIdCardController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -96,7 +97,7 @@ export const getIdCardBatchPreviewDataController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -114,7 +115,7 @@ export const getIdCardBatchStatusController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -135,7 +136,7 @@ export const mergeIdCardBatchesController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -155,7 +156,7 @@ export const listIdCardBatchesController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -182,7 +183,7 @@ export const getLatestBatchController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -211,7 +212,7 @@ export const getQrLinksExportController = async (req, res) => {
     if (!res.headersSent) {
       return res.status(error.status || 500).json({
         success: false,
-        message: error.message,
+        message: resolveErrorMessage(error),
       });
     }
     res.end();

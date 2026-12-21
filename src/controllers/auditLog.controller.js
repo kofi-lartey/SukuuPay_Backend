@@ -1,5 +1,6 @@
 import { listAuditLogs, exportAuditLogs, getUserAuditLogs } from "../services/auditLog.service.js";
 import { streamCsv } from "../utils/csvWriter.js";
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 
 // ── LIST / FILTER AUDIT LOGS (paginated) ──
 // GET /audit-logs/:schoolId
@@ -16,7 +17,7 @@ export const getAuditLogsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -66,7 +67,7 @@ export const exportAuditLogsController = async (req, res) => {
     if (!res.headersSent) {
       return res.status(error.status || 500).json({
         success: false,
-        message: error.message,
+        message: resolveErrorMessage(error),
       });
     }
     res.end();
@@ -94,7 +95,7 @@ export const getUserAuditLogsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };

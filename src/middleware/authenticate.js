@@ -22,7 +22,7 @@ export const authenticateUser = async (token) => {
       throw new Error('Account no longer exists');
     }
     if (student.status !== 'active') {
-      throw new Error(`Account is ${student.status}`);
+      throw new Error('This account is not active. Please contact your school administrator.');
     }
     return {
       _id: student._id,
@@ -49,7 +49,7 @@ export const authenticateUser = async (token) => {
   }
 
   if (user.status !== 'active') {
-    throw new Error(`Account is ${user.status}`);
+    throw new Error('This account is not active. Please contact your school administrator.');
   }
 
   if (payload.tokenVersion !== undefined && payload.tokenVersion !== user.tokenVersion) {

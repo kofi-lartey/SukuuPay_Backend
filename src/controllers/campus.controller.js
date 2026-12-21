@@ -5,11 +5,12 @@ import {
   updateCampus,
   archiveCampus,
 } from "../services/campus.service.js";
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 
 const sendError = (res, error) =>
   res.status(error.status || 500).json({
     success: false,
-    message: error.message,
+    message: resolveErrorMessage(error),
     ...(error.code ? { code: error.code } : {}),
   });
 

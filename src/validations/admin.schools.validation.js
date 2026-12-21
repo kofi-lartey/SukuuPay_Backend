@@ -91,7 +91,7 @@ export const updateGatewayModeSchema = Joi.object({
  * a rounding decision that two different screens would make differently.
  */
 export const updateSubscriptionSchema = Joi.object({
-  plan: Joi.string().valid('trial', 'free', 'starter', 'growth'),
+  plan: Joi.string().valid('trial', 'starter', 'growth'),
   monthlyFee: Joi.number().integer().min(0),
   status: Joi.string().valid('trial', 'active', 'expired', 'suspended', 'cancelled'),
   trialEndsAt: Joi.date().iso(),
@@ -217,7 +217,7 @@ export const createSchoolAsPlatformSchema = Joi.object({
    * markup, which is exactly what self-service provisioning produces.
    */
   subscription: Joi.object({
-plan: Joi.string().valid('trial', 'free', 'starter', 'growth'),
+plan: Joi.string().valid('trial', 'starter', 'growth'),
     status: Joi.string().valid('trial', 'active', 'expired', 'suspended', 'cancelled'),
     trialEndsAt: Joi.date().iso(),
     currentPeriodStart: Joi.date().iso(),
@@ -263,8 +263,12 @@ export const updateSchoolAsPlatformSchema = Joi.object({
     currentYear: Joi.string().trim().max(10),
     termsPerYear: Joi.number().integer().min(1).max(4),
     gradingSystem: Joi.string().valid('WAEC', 'IB', 'Cambridge', 'Custom'),
-    classes: Joi.array().items(Joi.string().trim().max(60)),
-    finalYearClasses: Joi.array().items(Joi.string().trim().max(60)),
+    classes: Joi.array().items(Joi.object({
+      name: Joi.string().trim().max(60).required(),
+      gradeLevel: Joi.number().integer().min(0).max(12),
+      stream: Joi.string().trim().max(1)
+    })).min(1).required(),
+    finalYearClasses: Joi.array().items(Joi.string().trim().max(60)).min(1).required(),
   }).min(1),
   stats: Joi.object({
     totalStudents: Joi.number().integer().min(0),
@@ -295,7 +299,7 @@ export const listAdminSchoolsQuerySchema = Joi.object({
   perPage: Joi.number().integer().min(1).max(200).default(20),
   status: Joi.string().valid('active', 'suspended', 'archived'),
   region: Joi.string().valid(...getGhanaRegions()),
-  plan: Joi.string().valid('trial', 'free', 'starter', 'growth'),
+  plan: Joi.string().valid('trial', 'starter', 'growth'),
   tag: Joi.string().trim().max(50).allow('').optional(),
   search: Joi.string().trim().max(100).allow('').optional(),
   sortBy: Joi.string()

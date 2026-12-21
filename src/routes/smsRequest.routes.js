@@ -9,6 +9,7 @@ import {
 import { authenticate, authorize } from "../middleware/authenticate.js";
 import { rateLimit } from "../middleware/rateLimit.js";
 import { validate } from "../middleware/validate.js";
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 import {
   quoteSmsRequestSchema,
   createSmsRequestSchema,
@@ -80,7 +81,7 @@ smsRequestRoute.post(
     } catch (error) {
       return res
         .status(error.status || 500)
-        .json({ success: false, message: error.message });
+        .json({ success: false, message: resolveErrorMessage(error) });
     }
   }
 );
@@ -116,7 +117,7 @@ smsRequestRoute.post(
     } catch (error) {
       return res
         .status(error.status || 500)
-        .json({ success: false, message: error.message });
+        .json({ success: false, message: resolveErrorMessage(error) });
     }
   }
 );
@@ -140,7 +141,7 @@ smsRequestRoute.post(
     } catch (error) {
       return res
         .status(error.status || 500)
-        .json({ success: false, message: error.message });
+        .json({ success: false, message: resolveErrorMessage(error) });
     }
   }
 );
@@ -174,7 +175,7 @@ smsRequestRoute.get(
     } catch (error) {
       return res
         .status(error.status || 500)
-        .json({ success: false, message: error.message });
+        .json({ success: false, message: resolveErrorMessage(error) });
     }
   }
 );
@@ -207,7 +208,7 @@ smsRequestRoute.get(
     } catch (error) {
       return res
         .status(error.status || 500)
-        .json({ success: false, message: error.message });
+        .json({ success: false, message: resolveErrorMessage(error) });
     }
   }
 );

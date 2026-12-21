@@ -7,7 +7,7 @@ import {
   softDeleteComment,
 } from "../services/communityComment.service.js";
 import { fetchLinkPreview } from "../utils/linkPreview.js";
-import { onlineUserIdsFor } from "../sockets/presence.js";
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 
 export const createCommentController = async (req, res) => {
   try {
@@ -15,7 +15,7 @@ export const createCommentController = async (req, res) => {
 
     return res.status(201).json({ success: true, data: comment });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -45,7 +45,7 @@ export const listCommentsController = async (req, res) => {
       },
     });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -70,7 +70,7 @@ export const listRepliesController = async (req, res) => {
       },
     });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -81,7 +81,7 @@ export const updateCommentController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -95,7 +95,7 @@ export const linkPreviewController = async (req, res) => {
     // A link that cannot be previewed is not a failed request ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â the composer shows
     // no card and the message sends normally. A 200 with `data: null` keeps the
     // client from treating an unpreviewable link as an error toast.
-    return res.status(200).json({ success: true, data: null, message: error.message });
+    return res.status(200).json({ success: true, data: null, message: resolveErrorMessage(error) });
   }
 };
 
@@ -105,7 +105,7 @@ export const toggleAcceptAnswerController = async (req, res) => {
 
     return res.status(200).json({ success: true, data: comment });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -115,7 +115,7 @@ export const deleteCommentController = async (req, res) => {
 
     return res.status(200).json({ success: true, data: comment });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -133,7 +133,7 @@ export const presenceController = async (req, res) => {
       data: { userIds: onlineUserIdsFor(req.user?.schoolId) },
     });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 

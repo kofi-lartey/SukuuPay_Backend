@@ -22,7 +22,7 @@ import {
   removeStudent,
   transferStudentClass,
   regeneratePayLink,
-  exportStudents,
+exportStudents,
   promoteStudent,
   bulkPromoteStudents,
   previewPromotion,
@@ -30,6 +30,7 @@ import {
   clearRepeat,
   graduateStudent,
   bulkGraduateStudents,
+  bulkRepeatStudents,
   transferOutStudent,
   getAlumni,
   getCohorts,
@@ -44,7 +45,7 @@ import {
   bulkSetStatus,
   bulkRegeneratePayLinks,
 } from "../services/student.service.js";
-
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 /**
  * The one error responder for every controller in this module.
  *
@@ -60,7 +61,7 @@ import {
 const fail = (res, error) =>
   res.status(error.status || 500).json({
     success: false,
-    message: error.message,
+    message: resolveErrorMessage(error),
     code: error.code || "INTERNAL_ERROR",
   });
 
@@ -649,6 +650,24 @@ export const bulkGraduateStudentsController = async (req, res) => {
 };
 
 // ─────────────────────────────────────────────
+// BULK REPEAT STUDENTS
+// ─────────────────────────────────────────────
+export const bulkRepeatStudentsController = async (req, res) => {
+  try {
+    const schoolId = req.params.schoolId;
+    const result = await bulkRepeatStudents(schoolId, req.body, req.user);
+
+    return res.status(200).json({
+      success: true,
+      message: "Bulk repeat completed",
+      data: result,
+    });
+  } catch (error) {
+    return fail(res, error);
+  }
+};
+
+// ─────────────────────────────────────────────
 // TRANSFER OUT STUDENT
 // ─────────────────────────────────────────────
 export const transferOutStudentController = async (req, res) => {
@@ -658,6 +677,38 @@ export const transferOutStudentController = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Student transfer recorded",
+      data: result,
+    });
+  } catch (error) {
+    return fail(res, error);
+  }
+};
+
+// ─────────────────────────────────────────────
+// TRANSFER TO SHS (Senior High School)
+// ─────────────────────────────────────────────
+export const transferToSHSController = async (req, res) => {
+  try {
+    const result = await transferToSHS(req.params.id, req.body, req.user);
+
+    return res.status(200).json({
+      success: true,
+      message: "Student transferred to SHS",
+      data: result,
+    });
+  } catch (error) {
+    return fail(res, error);
+  }
+};
+
+export const bulkTransferSHSController = async (req, res) => {
+  try {
+    const schoolId = req.params.schoolId;
+    const result = await bulkTransferToSHS(schoolId, req.body, req.user);
+
+    return res.status(200).json({
+      success: true,
+      message: "Bulk SHS transfer completed",
       data: result,
     });
   } catch (error) {

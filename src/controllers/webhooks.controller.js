@@ -5,6 +5,7 @@ import {
   handleSmsDeliveryReport,
 } from '../services/inboundWebhooks.service.js';
 
+import { resolveErrorMessage } from '../middleware/errorHandler.js';
 // ── POST /webhooks/mtn/payment — MTN transaction result ──
 export const mtnPaymentWebhookController = async (req, res) => {
   try {
@@ -28,7 +29,7 @@ export const mtnPaymentWebhookController = async (req, res) => {
     if (error.status === 401) {
       return res.status(401).json({
         success: false,
-        message: error.message,
+        message: resolveErrorMessage(error),
         code: error.code,
       });
     }
@@ -64,7 +65,7 @@ export const arkeselSmsWebhookController = async (req, res) => {
     if (error.status === 401) {
       return res.status(401).json({
         success: false,
-        message: error.message,
+        message: resolveErrorMessage(error),
         code: error.code,
       });
     }

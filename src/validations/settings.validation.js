@@ -25,6 +25,12 @@ export const updateSettingsSchema = Joi.object({
     .max(50)
     .unique()
     .optional(),
+  finalYearClasses: Joi.array()
+    .items(Joi.string().trim().max(60))
+    .min(1)
+    .max(50)
+    .unique()
+    .optional(),
   termsPerYear: Joi.number().integer().min(1).max(4).optional(),
   gradingSystem: Joi.string()
     .valid("WAEC", "IB", "Cambridge", "Custom")

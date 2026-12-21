@@ -4,6 +4,7 @@ import {
   listPendingSubscriptionPayments,
 } from "../services/subscriptionPayment.service.js";
 
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 export const initiateSubscriptionPaymentController = async (req, res) => {
   try {
     const { plan, monthlyFee } = req.body;
@@ -25,7 +26,7 @@ export const initiateSubscriptionPaymentController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code || "INTERNAL_ERROR",
     });
   }
@@ -46,7 +47,7 @@ export const approveSubscriptionPaymentController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code || "INTERNAL_ERROR",
     });
   }
@@ -63,7 +64,7 @@ export const listPendingSubscriptionPaymentsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code || "INTERNAL_ERROR",
     });
   }

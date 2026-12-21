@@ -1,3 +1,4 @@
+import { resolveErrorMessage } from "../../middleware/errorHandler.js";
 import {
   listPlatformAuditLogs,
   exportAuditLogsCsv,
@@ -44,7 +45,7 @@ export const getAuditLogByIdController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       ...(error.code ? { code: error.code } : {}),
     });
   }
@@ -66,7 +67,7 @@ export const listPlatformAuditLogsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -106,7 +107,7 @@ export const exportPlatformAuditLogsCsvController = async (req, res) => {
 
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -131,7 +132,7 @@ export const getUserAuditTrailController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -151,7 +152,7 @@ export const getImpersonationSessionAuditController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };

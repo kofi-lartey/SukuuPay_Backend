@@ -14,6 +14,7 @@ import {
 import { WHATSAPP_ENABLED, WHATSAPP_COMING_SOON_MESSAGE } from '../config/env.js';
 import { idempotencyKeyFrom } from '../utils/idempotency.js';
 
+import { resolveErrorMessage } from '../middleware/errorHandler.js';
 // ── GET /whatsapp/webhook — Meta subscription handshake ──
 // Meta verifies a webhook by GETting it with a challenge. The response is
 // plain text, not JSON, because Meta compares the body verbatim.
@@ -92,7 +93,7 @@ export const sendWhatsAppController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -115,7 +116,7 @@ export const sendBulkWhatsAppController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -134,7 +135,7 @@ export const getWhatsAppJobController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -153,7 +154,7 @@ export const cancelWhatsAppJobController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -172,7 +173,7 @@ export const createWhatsAppTemplateController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -192,7 +193,7 @@ export const listWhatsAppTemplatesController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -215,7 +216,7 @@ export const getConversationsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }

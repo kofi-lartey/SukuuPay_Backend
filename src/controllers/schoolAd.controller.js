@@ -14,6 +14,7 @@ import {
   withdrawSchoolAdRequest,
 } from "../services/schoolAdRequest.service.js";
 import { NOTIFICATION_TYPES, AUDIT_ACTIONS } from "../config/constants.js";
+import { notifyManyBestEffort } from "../services/notification.service.js";
 import auditService from "../utils/auditService.js";
 
 /**
@@ -292,7 +293,7 @@ export const listSchoolAds = async (req, res) => {
       pagination: { page, perPage, total, pages },
     });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -450,7 +451,7 @@ export const createSchoolAd = async (req, res) => {
     });
   } catch (error) {
     await deleteFromCloudinary(readUploaded(req.file).publicId);
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -487,7 +488,7 @@ export const updateSchoolAd = async (req, res) => {
     const updated = await ad.save();
     return res.status(200).json({ success: true, data: updated, ad: updated });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -575,7 +576,7 @@ export const reviewSchoolAd = async (req, res) => {
         .lean();
 
       if (staff.length) {
-        await Notification.insertMany(
+        await notifyManyBestEffort(
           staff.map((member) => ({
             userId: member._id,
             schoolId: ad.schoolId,
@@ -597,7 +598,8 @@ export const reviewSchoolAd = async (req, res) => {
               headline: ad.headline,
               writeup: ad.writeup || null,
             },
-          }))
+          })),
+          { label: "ad.review" }
         );
       }
     } catch (error) {
@@ -648,7 +650,7 @@ export const reviewSchoolAd = async (req, res) => {
       ad: updated,
     });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -673,7 +675,7 @@ export const deleteSchoolAd = async (req, res) => {
 
     return res.status(200).json({ success: true, message: "Ad removed" });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -709,7 +711,7 @@ export const listMyAdRequests = async (req, res) => {
   } catch (error) {
     return res
       .status(error.status || 500)
-      .json({ success: false, message: error.message });
+      .json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -720,7 +722,7 @@ export const getMyAdRequest = async (req, res) => {
   } catch (error) {
     return res
       .status(error.status || 500)
-      .json({ success: false, message: error.message });
+      .json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -782,7 +784,7 @@ export const withdrawMyAdRequest = async (req, res) => {
   } catch (error) {
     return res
       .status(error.status || 500)
-      .json({ success: false, message: error.message });
+      .json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 

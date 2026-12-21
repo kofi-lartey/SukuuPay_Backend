@@ -354,7 +354,7 @@ export const promoteStudentSchema = Joi.object({
     targetClass: classNameValidator.optional().allow(null),
     promotionDate: notInFutureDate.optional().allow(null),
     notes: Joi.string().trim().max(500).optional().allow("", null),
-}).min(1);
+});
 
 export const bulkPromoteSchema = Joi.object({
     classNames: Joi.array().items(classNameValidator).optional(),
@@ -429,6 +429,27 @@ export const bulkGraduateSchema = Joi.object({
     .or("cohortId", "classNames")
     .oxor("cohortId", "classNames");
 
+export const bulkRepeatSchema = Joi.object({
+    classNames: Joi.array().items(classNameValidator).optional(),
+    gradeLevels: Joi.array()
+        .items(Joi.number().integer().min(1).max(12))
+        .optional(),
+    studentIds: Joi.array().items(objectIdValidator).optional(),
+    repeatReason: Joi.string()
+        .valid(...REPEAT_REASON_ENUM)
+        .required(),
+    customReason: Joi.when("repeatReason", {
+        is: "OTHER",
+        then: Joi.string().trim().min(5).max(500).required(),
+        otherwise: Joi.string().trim().max(500).optional().allow("", null),
+    }),
+    repeatDate: notInFutureDate.optional().allow(null),
+    notes: Joi.string().trim().max(500).optional().allow("", null),
+    dryRun: Joi.boolean().default(false),
+})
+    .or("classNames", "gradeLevels", "studentIds")
+    .oxor("classNames", "gradeLevels", "studentIds");
+
 export const transferOutSchema = Joi.object({
     destinationInstitution: Joi.string().trim().min(2).max(200).required(),
     destinationInstitutionType: Joi.string()
@@ -449,6 +470,31 @@ export const transferOutSchema = Joi.object({
     recordsTransferred: Joi.boolean().default(false),
     notes: Joi.string().trim().max(500).optional().allow("", null),
 });
+
+export const transferSHSSchema = Joi.object({
+    shsName: Joi.string().trim().min(2).max(200).required(),
+    shsProgram: Joi.string().trim().min(2).max(100).required(),
+    placementType: Joi.string().valid("CSSPS", "SELF_PLACEMENT", "PROTOCOL").default("CSSPS"),
+    transferDate: notInFutureDate.optional().allow(null),
+    recordsTransferred: Joi.boolean().default(false),
+    contactPerson: Joi.string().trim().max(100).optional().allow("", null),
+    contactEmail: Joi.string().email().lowercase().optional().allow("", null),
+    contactPhone: Joi.string().trim().max(20).optional().allow("", null),
+    notes: Joi.string().trim().max(500).optional().allow("", null),
+});
+
+export const bulkTransferSHSSchema = Joi.object({
+    studentIds: Joi.array().items(objectIdValidator).optional(),
+    classNames: Joi.array().items(classNameValidator).optional(),
+    shsName: Joi.string().trim().min(2).max(200).required(),
+    shsProgram: Joi.string().trim().min(2).max(100).required(),
+    placementType: Joi.string().valid("CSSPS", "SELF_PLACEMENT", "PROTOCOL").default("CSSPS"),
+    transferDate: notInFutureDate.optional().allow(null),
+    recordsTransferred: Joi.boolean().default(false),
+    contactPerson: Joi.string().trim().max(100).optional().allow("", null),
+    contactEmail: Joi.string().email().lowercase().optional().allow("", null),
+    contactPhone: Joi.string().trim().max(20).optional().allow("", null),
+}).or("studentIds", "classNames").oxor("studentIds", "classNames");
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Alumni & cohorts

@@ -3,6 +3,7 @@ import { authenticate } from "../middleware/authenticate.js";
 import { requireSchool } from "../middleware/requireSchool.js";
 import { requireTeacher } from "../middleware/roles.js";
 import { requireCampusMembership } from "../middleware/campus.middleware.js";
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 import { resolveTeacherActor } from "../utils/teacherScope.js";
 import {
   listStudyPlans, createStudyPlan, updateStudyPlan, deleteStudyPlan,
@@ -16,7 +17,7 @@ const router = express.Router();
 router.use(authenticate, requireTeacher, requireSchool);
 router.use((req, res, next) => {
   try { req.teacher = resolveTeacherActor(req.user); return next(); }
-  catch (e) { return res.status(e.status || 500).json({ success: false, message: e.message }); }
+  catch (e) { return res.status(e.status || 500).json({ success: false, message: resolveErrorMessage(e) }); }
 });
 // Campus scoping: a request that names ?campusId (or body/param) is gated on the
 // caller belonging to that campus; a school-wide request (no campusId) passes

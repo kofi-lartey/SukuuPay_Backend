@@ -8,6 +8,7 @@ import {
   getSmsJob,
   listSmsJobs,
   cancelSmsJob,
+  recoverSmsJob,
   listSmsMessages,
   listTemplates,
   createTemplate,
@@ -19,6 +20,7 @@ import {
   getSmsRailStatus,
 } from '../services/sms.service.js';
 import { idempotencyKeyFrom } from '../utils/idempotency.js';
+import { resolveErrorMessage } from '../middleware/errorHandler.js';
 
 /**
  * Every handler is a thin try/catch over the service.
@@ -51,7 +53,7 @@ export const sendSmsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
       ...error.meta,
     });
@@ -71,7 +73,7 @@ export const previewSmsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -90,7 +92,7 @@ export const previewAudienceController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -113,7 +115,7 @@ export const bulkSendSmsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
       ...error.meta,
     });
@@ -134,7 +136,7 @@ export const listSmsJobsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -153,7 +155,7 @@ export const getSmsJobController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -172,7 +174,32 @@ export const cancelSmsJobController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
+      code: error.code,
+    });
+  }
+};
+
+// ── POST /sms/jobs/:jobId/recover — reset a stuck processing job to queued ──
+//
+// A worker claims a job by flipping it to `processing`, then processes it in
+// batches. If the process crashes mid-run, the job stays `processing` forever:
+// `drainSmsQueue` only polls `queued`/`scheduled`, and `cancelSmsJob` used to
+// refuse `processing` jobs. Recovery refunds the acceptance-time credit and
+// returns the job to `queued` so the drain can pick it up again.
+export const recoverSmsJobController = async (req, res) => {
+  try {
+    const result = await recoverSmsJob(req.params.jobId, req.user);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Broadcast recovered and returned to the queue',
+      data: result,
+    });
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      success: false,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -204,7 +231,7 @@ export const processSmsJobController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -227,7 +254,7 @@ export const drainSmsQueueController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -247,7 +274,7 @@ export const listSmsMessagesController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -267,7 +294,7 @@ export const listTemplatesController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -285,7 +312,7 @@ export const createTemplateController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -303,7 +330,7 @@ export const updateTemplateController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -321,7 +348,7 @@ export const deleteTemplateController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -339,7 +366,7 @@ export const previewTemplateController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -359,7 +386,7 @@ export const getSmsCreditsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -377,7 +404,7 @@ export const topUpSmsCreditsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -404,7 +431,7 @@ export const getSmsRailStatusController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }

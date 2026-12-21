@@ -168,6 +168,9 @@ export const approveSubscriptionPayment = async (manualPaymentId, adminUserId) =
   school.subscription.paymentStatus = "completed";
   school.subscription.currentPeriodStart = now;
   school.subscription.currentPeriodEnd = addMonths(now, 1);
+  // The upgrade ends any post-trial lockdown.
+  school.subscription.expiredAt = null;
+  school.subscription.lockdownEndsAt = null;
   await school.save();
 
   // Create a platform ledger entry for the subscription payment

@@ -1,3 +1,4 @@
+import { resolveErrorMessage } from "../../middleware/errorHandler.js";
 import {
   getAdminSchoolDetail,
   createSchoolAsPlatform,
@@ -62,7 +63,7 @@ export const getAdminSchoolDetailController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -111,7 +112,7 @@ export const createSchoolAsPlatformController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -140,7 +141,7 @@ export const updateSchoolAsPlatformController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -182,7 +183,7 @@ export const updateSchoolMarkupController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -214,7 +215,7 @@ export const updateSchoolPlatformFeeController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -250,7 +251,7 @@ export const updateSchoolGatewayModeController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
       // The blocking batches travel with the 409. An operator told only "settle or
       // cancel them first" has to go and find them; told which ones, they can go
@@ -285,7 +286,7 @@ export const updateSchoolSubscriptionController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -314,7 +315,7 @@ export const updateSchoolFeatureFlagsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -343,7 +344,7 @@ export const updateSchoolTagsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -375,7 +376,7 @@ export const updateSchoolInternalNotesController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -408,7 +409,7 @@ export const archiveSchoolAsPlatformController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }

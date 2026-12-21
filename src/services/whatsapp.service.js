@@ -1228,10 +1228,9 @@ export const sendBulkWhatsApp = async (schoolIdParam, data, user, { idempotencyK
 /**
  * Starts the run, now or at `scheduleAt`.
  *
- * Scheduling is an in-process timer, so a job is lost if the process restarts
- * before it fires. That is acceptable for a single-instance deployment and is
- * called out here rather than left to look like durable scheduling; a
- * multi-instance deployment needs a queue or a poll of `status: queued` jobs.
+ * Delayed dispatch is now owned by the durable poll (runDueWhatsAppJobs) so that
+ * scheduled jobs survive process restarts and work correctly in multi-instance
+ * deployments. This function only handles immediate execution.
  */
 const dispatchWhatsAppJob = async (job, scheduleAt) => {
   if (!scheduleAt) {
@@ -1252,11 +1251,9 @@ const dispatchWhatsAppJob = async (job, scheduleAt) => {
     );
   }
 
-  setTimeout(() => {
-    runWhatsAppJob(job._id).catch((error) => {
-      console.error(`[WHATSAPP-JOB] Scheduled job ${job._id} failed:`, error.message);
-    });
-  }, delay);
+  // Delayed dispatch is handled by the durable poll (runDueWhatsAppJobs).
+  // The job stays in 'queued' status with scheduledAt set; the cron will pick it up.
+  console.log(`[WHATSAPP-JOB] Job ${job._id} scheduled for ${new Date(scheduleAt).toISOString()}`);
 };
 
 /**
@@ -1404,6 +1401,36 @@ export const runWhatsAppJob = async (jobId) => {
   await job.save();
 
   return job;
+};
+
+/**
+ * Durable poll: runs every queued job whose scheduled time has arrived (or that
+ * was queued without a schedule). Replaces the in-process setTimeout so
+ * scheduled jobs survive a restart and are picked up by any instance. Safe to
+ * call repeatedly — runWhatsAppJob is idempotent.
+ */
+export const runDueWhatsAppJobs = async ({ limit = 10 } = {}) => {
+  const due = await WhatsAppJob.find({
+    status: 'queued',
+    deletedAt: null,
+    $or: [{ scheduledAt: null }, { scheduledAt: { $lte: new Date() } }],
+  })
+    .sort({ createdAt: 1 })
+    .limit(limit)
+    .select('_id')
+    .lean();
+
+  let processed = 0;
+  for (const job of due) {
+    try {
+      await runWhatsAppJob(job._id);
+      processed += 1;
+    } catch (error) {
+      console.error(`[WHATSAPP-JOB] runDueWhatsAppJobs failed for ${job._id}: ${error.message}`);
+    }
+  }
+
+  return { processed };
 };
 
 export const getWhatsAppJob = async (jobId, user) => {

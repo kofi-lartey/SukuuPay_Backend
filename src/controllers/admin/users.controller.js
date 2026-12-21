@@ -1,3 +1,4 @@
+import { resolveErrorMessage } from "../../middleware/errorHandler.js";
 import {
   listAllUsers,
   getAdminUserDetail,
@@ -43,7 +44,7 @@ export const listAllUsersController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -63,7 +64,7 @@ export const getAdminUserDetailController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -111,7 +112,7 @@ export const updateUserRoleAsPlatformController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -151,7 +152,7 @@ export const updateUserStatusAsPlatformController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -195,7 +196,7 @@ export const resetUserPasswordAsPlatformController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -245,7 +246,7 @@ export const resendUserVerificationAsPlatformController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }

@@ -7,6 +7,7 @@ import {
   listSmsJobsController,
   getSmsJobController,
   cancelSmsJobController,
+  recoverSmsJobController,
   processSmsJobController,
   drainSmsQueueController,
   listSmsMessagesController,
@@ -190,6 +191,19 @@ smsRoute.post(
   validate(smsJobParamSchema, 'params'),
   validate(cancelSmsJobSchema),
   cancelSmsJobController
+);
+
+// POST /sms/jobs/:jobId/recover — reset a stuck processing job to queued.
+//
+// A broadcast claimed by the worker as `processing` that never completed is an
+// orphan: the drain ignores it, and cancel used to refuse it. Recovery refunds
+// the acceptance-time credit and returns it to `queued` so it can run again.
+smsRoute.post(
+  '/sms/jobs/:jobId/recover',
+  authenticate,
+  requireSender,
+  validate(smsJobParamSchema, 'params'),
+  recoverSmsJobController
 );
 
 // POST /sms/jobs/:jobId/process — run one queued broadcast now.

@@ -1,3 +1,4 @@
+import { resolveErrorMessage } from "../../middleware/errorHandler.js";
 import {
   listAnnouncements,
   getAnnouncement,
@@ -53,7 +54,7 @@ export const listAnnouncementsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -78,7 +79,7 @@ export const getAnnouncementController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -104,7 +105,7 @@ export const createAnnouncementController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -136,7 +137,7 @@ export const updateAnnouncementController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -169,7 +170,7 @@ export const deactivateAnnouncementController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };

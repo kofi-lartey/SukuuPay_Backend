@@ -10,6 +10,7 @@ import {
   getSchoolCompliance,
 } from "../services/paymentPlan.service.js";
 
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 // ─────────────────────────────────────────────
 // CREATE PAYMENT PLAN
 // ─────────────────────────────────────────────
@@ -27,7 +28,7 @@ export const createPaymentPlanController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -47,7 +48,7 @@ export const getPaymentPlanController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -67,7 +68,7 @@ export const updatePaymentPlanController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -87,7 +88,7 @@ export const cancelPaymentPlanController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -113,7 +114,7 @@ export const acceptPaymentPlanController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -138,7 +139,7 @@ export const updateInstallmentController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -172,7 +173,7 @@ export const prepayPlanController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -200,7 +201,7 @@ export const getSchoolComplianceController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -210,7 +211,7 @@ export const adminAcceptPaymentPlanController = async (req, res) => {
     const result = await adminAcceptPaymentPlan(req.params.planId, req.user);
     return res.status(200).json({ success: true, message: 'Plan activated', data: result });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 

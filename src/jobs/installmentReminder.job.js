@@ -118,13 +118,20 @@ const sendDueReminders = async () => {
           `${formatDate(installment.dueDate)}. Amount: GHS ` +
           `${toCedis(installment.amount - (installment.amountPaid || 0))}.`;
 
-        await sendSms({ to: parent.phone, message, school });
-        sent += 1;
+        const result = await sendSms({ to: parent.phone, message, school });
+        if (result?.sent === true) {
+          sent += 1;
+          installment.reminderSentAt = now;
+        } else {
+          console.warn(
+            `[PLAN-JOB] Reminder not sent for plan ${plan._id} installment ${installment.installmentNumber}: ${result?.reason || "unknown"}`
+          );
+        }
       }
 
-      // The flag is stamped even when the send fails so a provider outage
-      // cannot turn the sweep into a repeated-send storm.
-      installment.reminderSentAt = now;
+      // The flag is stamped only when the send actually succeeds. A failed
+      // send is retried on the next daily sweep; the once-a-day cadence bounds
+      // retries so a transient provider outage cannot turn into a storm.
     }
 
     plan.lastReminderSentAt = now;
@@ -174,11 +181,16 @@ const sendOverdueNotices = async () => {
           `${formatDate(installment.dueDate)} and is still outstanding. GHS ${toCedis(outstanding)} ` +
           "is now overdue. Please make payment promptly.";
 
-        await sendSms({ to: parent.phone, message, school });
-        sent += 1;
+        const result = await sendSms({ to: parent.phone, message, school });
+        if (result?.sent === true) {
+          sent += 1;
+          installment.overdueNotifiedAt = now;
+        } else {
+          console.warn(
+            `[PLAN-JOB] Overdue notice not sent for plan ${plan._id} installment ${installment.installmentNumber}: ${result?.reason || "unknown"}`
+          );
+        }
       }
-
-      installment.overdueNotifiedAt = now;
     }
 
     plan.lastOverdueCheckAt = now;

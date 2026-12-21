@@ -1,6 +1,5 @@
 import {
   sendSingleEmail,
-  sendBulkEmail,
   getEmailHistory,
   getEmailJob,
   cancelEmailJob,
@@ -8,6 +7,7 @@ import {
   processUnsubscribe,
   getEmailTemplates,
 } from '../services/emailMessaging.service.js';
+import { resolveErrorMessage } from '../middleware/errorHandler.js';
 
 const idempotencyKey = (req) => req.headers['idempotency-key'] || null;
 
@@ -29,7 +29,7 @@ export const sendSingleEmailController = async (req, res) => {
     if (error.retryAfter) res.set('Retry-After', String(error.retryAfter));
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -55,7 +55,7 @@ export const sendBulkEmailController = async (req, res) => {
     if (error.retryAfter) res.set('Retry-After', String(error.retryAfter));
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -76,7 +76,7 @@ export const getEmailHistoryController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -96,7 +96,7 @@ export const getEmailJobController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -117,7 +117,7 @@ export const cancelEmailJobController = async (req, res) => {
     if (error.retryAfter) res.set('Retry-After', String(error.retryAfter));
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -137,7 +137,7 @@ export const providerEventsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -160,7 +160,7 @@ export const unsubscribeController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -183,7 +183,7 @@ export const getEmailTemplatesController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };

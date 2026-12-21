@@ -14,6 +14,7 @@ getPlatformSettings,
 } from "../services/admin.service.js";
 import { AUDIT_ACTIONS } from "../config/constants.js";
 import { logRequest as auditLog } from "../utils/auditService.js";
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 
 // ─────────────────────────────────────────────
 // GET /admin/schools — list all schools on platform
@@ -31,7 +32,7 @@ export const listAllSchoolsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -51,7 +52,7 @@ export const getPlatformRevenueController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -71,7 +72,7 @@ export const getPlatformSmsBalanceController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -91,7 +92,7 @@ export const getSchoolUsageController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -120,7 +121,7 @@ export const suspendSchoolPlatformController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -140,7 +141,7 @@ export const unsuspendSchoolPlatformController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -160,7 +161,7 @@ export const getDashboardKpisController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -180,7 +181,7 @@ export const getRevenueSeriesController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -200,7 +201,7 @@ export const getPlatformSettingsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -248,7 +249,7 @@ export const updatePlatformSettingsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -291,7 +292,7 @@ export const updateCommissionController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -338,7 +339,7 @@ export const updateDisbursementSettingsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };

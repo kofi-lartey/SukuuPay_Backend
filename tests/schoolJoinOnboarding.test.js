@@ -116,11 +116,11 @@ const joinRequestRoutes = async () => {
   const { schoolRoute } = await import('../src/routes/school.routes.js');
   return {
     list: schoolRoute.stack.find(
-      (layer) => layer.route?.path === '/schools/join-requests' && layer.route.methods.get
+      (layer) => layer.route?.path === '/join-requests' && layer.route.methods.get
     ),
     decide: schoolRoute.stack.find(
       (layer) =>
-        layer.route?.path === '/schools/join-requests/:requestId' && layer.route.methods.put
+        layer.route?.path === '/join-requests/:requestId' && layer.route.methods.put
     ),
   };
 };
@@ -168,7 +168,7 @@ describe('the approval queue route', () => {
     // `school_admin` would make the pending state unreachable.
     const { schoolRoute } = await import('../src/routes/school.routes.js');
     const layer = schoolRoute.stack.find(
-      (l) => l.route?.path === '/schools/join' && l.route.methods.post
+      (l) => l.route?.path === '/join' && l.route.methods.post
     );
     assert.ok(layer, 'POST /schools/join is not mounted');
 

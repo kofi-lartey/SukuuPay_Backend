@@ -1,3 +1,4 @@
+import { resolveErrorMessage } from "../../middleware/errorHandler.js";
 import {
   getSmsOverview,
   getSmsCredits,
@@ -36,7 +37,7 @@ export const getSmsOverviewController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -55,7 +56,7 @@ export const getSmsCreditsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -102,7 +103,7 @@ export const recordSmsCreditTopUpController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -121,7 +122,7 @@ export const listSmsLogsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -179,7 +180,7 @@ export const broadcastToSchoolAdminsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       ...(error.code ? { code: error.code } : {}),
       ...(error.meta ? { meta: error.meta } : {}),
     });

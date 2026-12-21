@@ -339,6 +339,8 @@ const paymentSchema = new mongoose.Schema(
 paymentSchema.index({ schoolId: 1, status: 1 });
 paymentSchema.index({ schoolId: 1, campusId: 1, status: 1 });
 paymentSchema.index({ schoolId: 1, createdAt: -1 });
+paymentSchema.index({ schoolId: 1, status: 1, createdAt: -1 });
+paymentSchema.index({ schoolId: 1, momoNetwork: 1, createdAt: -1 });
 paymentSchema.index({ studentId: 1, status: 1 });
 paymentSchema.index({ paymentPlanId: 1, status: 1 });
 

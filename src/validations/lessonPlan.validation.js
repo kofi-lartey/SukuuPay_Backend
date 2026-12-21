@@ -1,0 +1,129 @@
+import Joi from "joi";
+
+const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
+
+const lesson = Joi.object({
+  day: Joi.string().valid("Monday","Tuesday","Wednesday","Thursday","Friday").required(),
+  duration: Joi.string().trim().optional(),
+  strand: Joi.string().trim().optional(),
+  subStrand: Joi.string().trim().optional(),
+  contentStandard: Joi.string().trim().optional(),
+  indicator: Joi.string().trim().optional(),
+  lessonNo: Joi.string().trim().optional(),
+  performanceIndicator: Joi.string().trim().optional(),
+  coreCompetencies: Joi.string().trim().optional(),
+  references: Joi.string().trim().optional(),
+  keywords: Joi.string().trim().optional(),
+  phase1Html: Joi.string().optional(),
+  phase2Html: Joi.string().optional(),
+  phase3Html: Joi.string().optional(),
+  phase1Resources: Joi.string().optional(),
+  phase2Resources: Joi.string().optional(),
+  phase3Resources: Joi.string().optional(),
+  boardJson: Joi.array().optional(),
+});
+
+/**
+ * Create or update a draft lesson plan body.
+ *
+ * Scoped by class, subject and term, and locked to one school week (1–14).
+ * Each lesson block carries one weekday plus the plan's text, resource and
+ * board payloads. `lessons` is capped at five so a single request cannot
+ * overwrite a whole term's worth of days in one shot.
+ */
+export const lessonPlanBodySchema = Joi.object({
+  classId: Joi.string().pattern(OBJECT_ID).required(),
+  subjectId: Joi.string().pattern(OBJECT_ID).required(),
+  termId: Joi.string().pattern(OBJECT_ID).required(),
+  weekNumber: Joi.number().integer().min(1).max(14).required(),
+  classSize: Joi.number().integer().min(1).optional(),
+  lessons: Joi.array().items(lesson).min(1).max(5).required(),
+});
+
+/**
+ * Submit a draft plan for review — scoped by term and week only; the plan
+ * itself is identified from the route params or the authenticated context.
+ */
+export const lessonPlanSubmitSchema = Joi.object({
+  termId: Joi.string().pattern(OBJECT_ID).required(),
+  weekNumber: Joi.number().integer().min(1).max(14).required(),
+});
+
+/**
+ * Query schema for the administrator review queue.
+ *
+ * The review endpoint is not a submission: it reads plans across a term and
+ * week and optionally filters by status. Reusing `lessonPlanSubmitSchema` here
+ * rejected the `status` query param, so every filtered view returned 400.
+ */
+export const lessonPlanReviewQuerySchema = Joi.object({
+  termId: Joi.string().pattern(OBJECT_ID).required(),
+  weekNumber: Joi.number().integer().min(1).max(14).required(),
+  status: Joi.string()
+    .valid('SUBMITTED', 'APPROVED', 'RETURNED', 'DRAFT')
+    .optional(),
+});
+
+/**
+ * Approve a plan. The comment is optional — a headmaster can sign off without
+ * writing anything.
+ */
+export const lessonPlanApproveSchema = Joi.object({
+  comment: Joi.string().trim().max(500).optional(),
+});
+
+/**
+ * Return a plan for changes. The comment is required so the teacher knows what
+ * to fix.
+ */
+export const lessonPlanReturnSchema = Joi.object({
+  comment: Joi.string().trim().min(1).max(500).required(),
+});
+
+/**
+ * Create or update a term. Years are locked to 2000–2100 and the term number
+ * to 1–4 so a bad payload cannot corrupt the academic calendar.
+ */
+export const termBodySchema = Joi.object({
+  year: Joi.number().integer().min(2000).max(2100).required(),
+  number: Joi.number().integer().min(1).max(4).required(),
+  start: Joi.date().iso().required(),
+  end: Joi.date().iso().required(),
+  isCurrent: Joi.boolean().optional(),
+});
+
+/**
+ * Add or update one week inside a term — identified by its number (1–14) and
+ * capped by an ending date.
+ */
+export const weekBodySchema = Joi.object({
+  number: Joi.number().integer().min(1).max(14).required(),
+  endingDate: Joi.date().iso().required(),
+});
+
+/**
+ * Create or update a subject. Names are trimmed and bounded so short or
+ * absurdly long subject names are rejected before they reach the store.
+ */
+export const subjectBodySchema = Joi.object({
+  name: Joi.string().trim().min(2).max(100).required(),
+  isCustom: Joi.boolean().optional(),
+});
+
+/**
+ * Assign a teacher to a subject. Both ids are ObjectIds — `subjectId` refers
+ * to the Subject document rather than to a free-text subject name.
+ */
+export const subjectTeacherAssignSchema = Joi.object({
+  teacherId: Joi.string().pattern(OBJECT_ID).required(),
+  subjectId: Joi.string().pattern(OBJECT_ID).required(),
+  canMarkAttendance: Joi.boolean().optional(),
+});
+
+/**
+ * A single ObjectId supplied through a URL param — used to address one lesson
+ * plan, term, week, subject or assignment by id.
+ */
+export const objectIdParamSchema = Joi.object({
+  id: Joi.string().pattern(OBJECT_ID).required(),
+});

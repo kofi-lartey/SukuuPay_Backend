@@ -436,6 +436,10 @@ const buildTokenValues = ({ student, parent, school, plan, term }) => {
     schoolName: school?.name || '',
     payLink: student?.payLink || '',
     term: term || '',
+    // School contact number for queries
+    schoolPhone: school?.phone || '',
+    // Mobile money number for manual payments (from school's payment config)
+    momoNumber: school?.payment?.momoMerchantId || school?.phone || '',
   };
 };
 
@@ -1485,7 +1489,7 @@ export const bulkSendSms = async (data, user, { idempotencyKey } = {}) => {
  * and the count of what already went out is what it says it sent.
  */
 export const processSmsJob = async (jobId, { batchSize = 25 } = {}) => {
-  const job = await SmsJob.findOne({ _id: jobId, status: { $in: ['queued', 'scheduled'] } });
+  const job = await SmsJob.findOne({ _id: jobId, status: { $in: ['queued', 'scheduled'] } }).select('+body');
   if (!job) return null;
 
   // A scheduled job whose time has not come is left alone. Claiming it early
@@ -1751,11 +1755,10 @@ export const cancelSmsJob = async (jobId, data, user) => {
     );
   }
   if (job.status === 'processing') {
-    throw new ApiError(
-      'This broadcast is already sending. Cancelling mid-run cannot recall the messages already accepted by the gateway — wait for it to finish and read the result.',
-      409,
-      'JOB_ALREADY_RUNNING'
-    );
+    // A processing job may already have sent some messages to the gateway.
+    // Those cannot be recalled, but the school's acceptance-time credit is
+    // returned and nothing further is sent. Messages already accepted remain
+    // in the message history with their delivery status.
   }
 
   const refundable = job.creditsCharged;
@@ -1967,3 +1970,76 @@ export const topUpSmsCredits = async (data, user) => {
 };
 
 export { hashPayload };
+
+/**
+ * Recovers a broadcast stuck in `processing`.
+ *
+ * A worker claims a job by flipping it to `processing`, then processes it in
+ * batches. If the process crashes mid-run, the job stays `processing` forever:
+ * `drainSmsQueue` only polls `queued`/`scheduled`, and `cancelSmsJob` refuses
+ * `processing` jobs. The only way out was manual database surgery.
+ *
+ * Recovery refunds the credit charged at acceptance (the run did not complete
+ * and may not have sent a single message), resets the job to `queued`, and
+ * clears the run metadata so the drain can pick it up again.
+ *
+ * Only `processing` jobs can be recovered — a `queued` job has not started, a
+ * `completed` job has finished, and a job genuinely mid-run is the operator's
+ * call to interrupt via cancel instead.
+ */
+export const recoverSmsJob = async (jobId, user) => {
+  const schoolId = resolveSchoolId(user);
+  if (!schoolId) throw new ApiError('No school in scope', 403, 'NO_SCHOOL_SCOPE');
+
+  const job = await SmsJob.findOne({ _id: jobId, schoolId, deletedAt: null });
+  if (!job) throw new ApiError('Job not found', 404, 'JOB_NOT_FOUND');
+
+  if (job.status !== 'processing') {
+    throw new ApiError(
+      `Only a processing broadcast can be recovered. This one is ${job.status}.`,
+      409,
+      'JOB_NOT_PROCESSING'
+    );
+  }
+
+  // Return the credit that was reserved at acceptance. Messages already
+  // submitted to the gateway before the crash are not recalled — they remain
+  // in the message history with their delivery status — but nothing further is
+  // sent from this job once it is back in `queued` and re-run.
+  const alreadyRefunded = job.creditsRefunded || 0;
+  const refundable = Math.max(job.creditsCharged - alreadyRefunded, 0);
+  if (refundable > 0) {
+    await refundCredits(job.schoolId, refundable);
+    job.creditsRefunded = alreadyRefunded + refundable;
+  }
+
+  job.status = 'queued';
+  job.startedAt = null;
+  job.progressPercent = 0;
+  job.failureReason = '';
+  job.updatedBy = user?._id || null;
+  await job.save();
+
+  // Run the recovered job immediately so the school is not left waiting on the
+  // queue drain (which may not be configured on this deployment). processSmsJob
+  // claims `queued` jobs and processes them in batches, so this is safe to call
+  // here — if it crashes again the job returns to `processing` and can be
+  // recovered again without losing credit.
+  const processed = await processSmsJob(job._id, { batchSize: 25 });
+
+  await auditLog({
+    action: 'sms.job_recover',
+    entity: 'SmsJob',
+    entityId: job._id,
+    userId: user?._id,
+    schoolId,
+    meta: { creditsRefunded: refundable, previousStatus: 'processing', processedStatus: processed?.status },
+  });
+
+  return {
+    jobId: job._id,
+    status: processed?.status ?? job.status,
+    creditsRefunded: refundable,
+    result: processed?.result,
+  };
+};

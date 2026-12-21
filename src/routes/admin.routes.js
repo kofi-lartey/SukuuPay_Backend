@@ -4,6 +4,7 @@ import { authenticate, authorize } from '../middleware/authenticate.js';
 import { validate } from '../middleware/validate.js';
 import { rateLimit } from '../middleware/rateLimit.js';
 import { handleImpersonation } from '../middleware/impersonation.js';
+import { resolveErrorMessage } from '../middleware/errorHandler.js';
 
 import {
   getDashboardKpis,
@@ -769,7 +770,7 @@ adminRoute.get('/sms/pool', async (req, res) => {
   try {
     return res.status(200).json({ success: true, data: await getPlatformSmsPool() });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 });
 
@@ -788,7 +789,7 @@ adminRoute.post(
     } catch (error) {
       return res
         .status(error.status || 500)
-        .json({ success: false, message: error.message });
+        .json({ success: false, message: resolveErrorMessage(error) });
     }
   }
 );
@@ -813,7 +814,7 @@ adminRoute.get('/sms/requests', async (req, res) => {
       },
     });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 });
 
@@ -843,7 +844,7 @@ adminRoute.post(
     } catch (error) {
       return res
         .status(error.status || 500)
-        .json({ success: false, message: error.message });
+        .json({ success: false, message: resolveErrorMessage(error) });
     }
   }
 );
@@ -869,7 +870,7 @@ adminRoute.post(
     } catch (error) {
       return res
         .status(error.status || 500)
-        .json({ success: false, message: error.message });
+        .json({ success: false, message: resolveErrorMessage(error) });
     }
   }
 );
@@ -905,7 +906,7 @@ adminRoute.post(
     } catch (error) {
       return res
         .status(error.status || 500)
-        .json({ success: false, message: error.message });
+        .json({ success: false, message: resolveErrorMessage(error) });
     }
   }
 );

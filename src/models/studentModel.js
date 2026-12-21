@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import bcrypt from "bcryptjs";
 import { School } from "./schoolModel.js";
 import { generateStudentId, resolveAcademicYearStart } from "../utils/generateStudentId.js";
 import { generatePayLinkToken, buildPayLink } from "../utils/generatePayLink.js";
@@ -464,7 +465,19 @@ studentModel.pre("save", async function () {
 
   // Always recompute balance from source-of-truth fields (business rule #3).
   this.balance = (this.totalOwed || 0) - (this.totalPaid || 0);
+
+  // Hash password if modified
+  if (this.isModified("password") && this.password) {
+    const salt = await bcrypt.genSalt(12);
+    this.password = await bcrypt.hash(this.password, salt);
+  }
 });
+
+// Instance method to compare password
+studentModel.methods.comparePassword = async function (candidatePassword) {
+  if (!this.password) return false;
+  return bcrypt.compare(candidatePassword, this.password);
+};
 
 // ── toJSON: strip internal fields, keep everything else (no secrets). ──
 studentModel.set("toJSON", {

@@ -9,6 +9,7 @@ import {
   linkExternalDirectoryMatch,
 } from "../services/schoolVerification.service.js";
 import ApiError from "../utils/ApiError.js";
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 
 export const searchDirectoryController = async (req, res) => {
   try {
@@ -37,7 +38,7 @@ export const searchDirectoryController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message || "School directory search failed",
+      message: resolveErrorMessage(error, "School directory search failed"),
     });
   }
 };
@@ -79,7 +80,7 @@ export const uploadVerificationDocumentController = async (req, res) => {
     }
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message || "Document upload failed",
+      message: resolveErrorMessage(error, "Document upload failed"),
     });
   }
 };
@@ -95,7 +96,7 @@ export const getVerificationStatusController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message || "Failed to get verification status",
+      message: resolveErrorMessage(error, "Failed to get verification status"),
     });
   }
 };
@@ -129,7 +130,7 @@ export const adminVerifySchoolController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message || "Verification decision failed",
+      message: resolveErrorMessage(error, "Verification decision failed"),
     });
   }
 };
@@ -164,7 +165,7 @@ export const linkDirectoryMatchController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message || "Failed to link directory match",
+      message: resolveErrorMessage(error, "Failed to link directory match"),
     });
   }
 };

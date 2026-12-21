@@ -4,7 +4,7 @@ import { Student } from "../models/studentModel.js";
 import { School } from "../models/schoolModel.js";
 import { IdCardBatch } from "../models/IdCardBatch.js";
 import { IdCardTemplate } from "../models/IdCardTemplate.js";
-import { createNotification } from "./notification.service.js";
+import { createNotification, notifyOneBestEffort } from "./notification.service.js";
 import {
   generateIdCardSheets,
   sheetGeometry,
@@ -483,13 +483,16 @@ export const generateIdCardPdf = async (batchId) => {
     batch.cardsPerSheet = cardsPerSheet(sheetLayout);
     await batch.save();
 
-    await createNotification({
-      userId: batch.requestedBy,
-      schoolId: batch.schoolId,
-      type: "system.alert",
-      title: "ID cards ready",
-      message: `Your ID card batch (${batch.totalCards} cards) is ready to download. Print at A4, ${batch.cardsPerSheet} cards per sheet, double-sided — flip on the short edge.`,
-    });
+    await notifyOneBestEffort(
+      {
+        userId: batch.requestedBy,
+        schoolId: batch.schoolId,
+        type: "system.info",
+        title: "ID cards ready",
+        message: `Your ID card batch (${batch.totalCards} cards) is ready to download. Print at A4, ${batch.cardsPerSheet} cards per sheet, double-sided — flip on the short edge.`,
+      },
+      { label: "idcard.ready" }
+    );
 
     return batch;
   } catch (error) {
@@ -497,13 +500,16 @@ export const generateIdCardPdf = async (batchId) => {
     batch.generationError = error.message;
     await batch.save();
 
-    await createNotification({
-      userId: batch.requestedBy,
-      schoolId: batch.schoolId,
-      type: "system.alert",
-      title: "ID card generation failed",
-      message: `Your ID card batch could not be generated: ${error.message}. Please try again.`,
-    });
+    await notifyOneBestEffort(
+      {
+        userId: batch.requestedBy,
+        schoolId: batch.schoolId,
+        type: "system.error",
+        title: "ID card generation failed",
+        message: `Your ID card batch could not be generated: ${error.message}. Please try again.`,
+      },
+      { label: "idcard.failed" }
+    );
 
     throw error;
   }

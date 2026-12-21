@@ -92,3 +92,14 @@ export const resetPasswordParamsSchema = Joi.object({
 export const resetPasswordSchema = Joi.object({
   password,
 });
+
+/**
+ * Student password change schema (for authenticated students).
+ * Similar to resetPasswordSchema but used when student is already logged in.
+ */
+export const studentChangePasswordSchema = Joi.object({
+  currentPassword: Joi.string().required().messages({
+    'any.required': 'Current password is required',
+  }),
+  newPassword: password,
+});

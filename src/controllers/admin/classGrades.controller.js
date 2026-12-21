@@ -1,3 +1,4 @@
+import { resolveErrorMessage } from "../../middleware/errorHandler.js";
 import { getAdminClassGrades } from "../../services/admin/classGrades.service.js";
 
 export const getAdminClassGradesController = async (req, res) => {
@@ -7,6 +8,6 @@ export const getAdminClassGradesController = async (req, res) => {
     const result = await getAdminClassGrades(schoolId, { className, subject, term, academicYear });
     res.json({ success: true, data: result });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(err.status || 500).json({ success: false, message: resolveErrorMessage(err) });
   }
 };

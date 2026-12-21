@@ -3,6 +3,7 @@ import { School } from "../models/schoolModel.js";
 import { User } from "../models/userModel.js";
 import { SchoolJoinRequest } from "../models/SchoolJoinRequest.js";
 import { Notification } from "../models/Notification.js";
+import { notifyManyBestEffort } from "./notification.service.js";
 import { generateSchoolCode, generateUniqueSlug, validateGhanaPhone } from "../utils/generateCode.js";
 import { getProvisioningDefaults } from "./platformSettings.service.js";
 
@@ -65,6 +66,7 @@ export const createSchool = async (data, createdBy, stampUrl = null) => {
     subscription: {
       plan: "trial",
       status: "trial",
+      trialStartedAt: new Date(),
       trialEndsAt,
       currentPeriodStart: new Date(),
       currentPeriodEnd: trialEndsAt,
@@ -186,6 +188,7 @@ export const provisionSchoolForUser = async (data, user) => {
             subscription: {
               plan: "trial",
               status: "trial",
+              trialStartedAt: new Date(),
               trialEndsAt,
               currentPeriodStart: new Date(),
               currentPeriodEnd: trialEndsAt,
@@ -289,7 +292,7 @@ export const requestToJoinSchool = async (user, { schoolCode, applicantName, app
       .select("_id")
       .lean();
 
-    await Notification.insertMany(
+    await notifyManyBestEffort(
       approvers.map((approver) => ({
         userId: approver._id,
         schoolId: school._id,
@@ -304,7 +307,7 @@ export const requestToJoinSchool = async (user, { schoolCode, applicantName, app
         link: "/dashboard/user-management",
         meta: { requestId: request._id, applicantId: user._id },
       })),
-      { ordered: false }
+      { label: "school.join_request" }
     );
   } catch (error) {
     console.error("Join-request notification failed:", error.message);

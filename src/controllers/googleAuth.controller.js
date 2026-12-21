@@ -13,6 +13,7 @@ import { log as writeAudit } from '../utils/auditService.js';
 import { AUDIT_ACTIONS } from '../config/constants.js';
 import { GOOGLE_ALLOW_SIGNUP } from '../config/env.js';
 import ApiError from '../utils/ApiError.js';
+import { resolveErrorMessage } from '../middleware/errorHandler.js';
 
 /**
  * `POST /auth/google` — sign in (or, on first use, register) with Google Sign-In.
@@ -115,7 +116,7 @@ export const googleAuthConfig = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };

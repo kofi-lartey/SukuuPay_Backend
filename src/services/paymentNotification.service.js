@@ -35,6 +35,7 @@ import { School } from "../models/schoolModel.js";
 import { User } from "../models/userModel.js";
 import { Notification } from "../models/Notification.js";
 import { NOTIFICATION_TYPES } from "../config/constants.js";
+import { notifyManyBestEffort } from "./notification.service.js";
 import { sendSms } from "../utils/smsService.js";
 import { toCedis } from "../utils/formatters.js";
 
@@ -304,15 +305,10 @@ const notifySchoolStaff = async ({ payment, student, school, receipt }) => {
     },
   }));
 
-  try {
-    const result = await Notification.insertMany(rows, { ordered: false });
-    return { written: result.length };
-  } catch (error) {
-    // The payment is already recorded on the school's Payments screen.
-    // Re-throw so the caller can record the failure honestly instead of
-    // telling the school the in-app alert was written when it wasn't.
-    throw error;
-  }
+  // Best-effort: the payment is already recorded on the school's Payments
+  // screen, so a failed in-app alert must not fail the settlement. The helper
+  // logs and swallows the failure and reports how many rows were written.
+  return notifyManyBestEffort(rows, { label: "payment.received" });
 };
 
 /**

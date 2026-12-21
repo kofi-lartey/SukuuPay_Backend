@@ -109,7 +109,10 @@ export const clearImpersonation = async (superAdminId) => {
 
   await User.updateOne(
     { _id: superAdminId },
-    { $set: { impersonatingSchoolId: null, impersonationSessionId: null } }
+    { 
+      $set: { impersonatingSchoolId: null, impersonationSessionId: null },
+      $inc: { tokenVersion: 1 }  // Increment to revoke all tokens including impersonation
+    }
   );
 };
 

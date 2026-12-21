@@ -4,7 +4,7 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "test": "node --test \"tests/**/*.test.js\"",
+    "test": "node scripts/check-error-messages.mjs && node --test \"tests/**/*.test.js\"",
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
     "audit:unlinked": "node scripts/audit-unlinked-users.js",

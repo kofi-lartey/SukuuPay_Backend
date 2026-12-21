@@ -8,6 +8,7 @@ import {
   createPoll,
   ensureClubChat,
 } from "../services/communityPost.service.js";
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 
 /**
  * Posts: create discussion/question/poll/resource posts, list feed, soft-delete.
@@ -24,7 +25,7 @@ export const createPostController = async (req, res) => {
 
     return res.status(201).json({ success: true, data: post });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -34,7 +35,7 @@ export const createPollController = async (req, res) => {
 
     return res.status(201).json({ success: true, data: post });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -65,7 +66,7 @@ export const listPostsController = async (req, res) => {
       },
     });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -75,7 +76,7 @@ export const getPostController = async (req, res) => {
 
     return res.status(200).json({ success: true, data: post });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -85,7 +86,7 @@ export const deletePostController = async (req, res) => {
 
     return res.status(200).json({ success: true, data: post });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -95,7 +96,7 @@ export const togglePostStatusController = async (req, res) => {
 
     return res.status(200).json({ success: true, data: post });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -105,7 +106,7 @@ export const toggleBookmarkController = async (req, res) => {
 
     return res.status(200).json({ success: true, data: post });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -123,7 +124,7 @@ export const ensureClubChatController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }

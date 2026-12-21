@@ -235,6 +235,14 @@ export const AUDIT_ACTIONS = {
   PLAN_INSTALLMENT_UPDATE: "plan.installment_update",
   PLAN_REQUEST: "plan.request",
 
+  // ── Subscription lifecycle ──
+  //
+  // Written by the trial-expiry sweep and the request-time middleware when a
+  // school's three-month trial lapses without an upgrade. Distinct from
+  // `admin.subscription_update` (a platform operator changing a subscription
+  // by hand) because this one has no actor: it is the clock, not a person.
+  SUBSCRIPTION_TRIAL_EXPIRED: "subscription.trial_expired",
+
   // ── Payments ──
   PAYMENT_INITIATE: "payment.initiate",
   PAYMENT_RECORD_MANUAL: "payment.record_manual",
@@ -294,6 +302,10 @@ export const AUDIT_ACTIONS = {
   TIMETABLE_REMOVAL_WITHDRAW: "timetable.removal_withdraw",
   TIMETABLE_REMOVAL_APPROVE: "timetable.removal_approve",
   TIMETABLE_REMOVAL_REJECT: "timetable.removal_reject",
+  LESSON_PLAN_SUBMIT: "lesson_plan.submit",
+  LESSON_PLAN_WITHDRAW: "lesson_plan.withdraw",
+  LESSON_PLAN_APPROVE: "lesson_plan.approve",
+  LESSON_PLAN_RETURN: "lesson_plan.return",
 
   // ── Grade approval workflow ─────────────────────────────────────────────
   //
@@ -427,10 +439,18 @@ export const NOTIFICATION_TYPES = {
   PLAN_CREATED: "plan.created",
   PLAN_ACCEPTED: "plan.accepted",
   PLAN_OVERDUE: "plan.overdue",
+  PLAN_SUBMITTED: "plan.submitted",
+  PLAN_APPROVED: "plan.approved",
+  PLAN_RETURNED: "plan.returned",
+  PLAN_REMINDER: "plan.reminder",
   STUDENT_IMPORTED: "student.imported",
   SMS_SENT: "sms.sent",
   SUBSCRIPTION_EXPIRING: "subscription.expiring",
   SYSTEM_ALERT: "system.alert",
+  /** Informational system notice, e.g. an export or ID-card batch is ready. */
+  SYSTEM_INFO: "system.info",
+  /** A system operation failed and needs attention. */
+  SYSTEM_ERROR: "system.error",
 
   // ── Raised from the public parent pay portal ──
   /** An unlinked account asking to join a school. Routed to existing admins. */
@@ -674,6 +694,8 @@ export const SMS_TOKENS = [
   "schoolName",
   "payLink",
   "term",
+  "momoNumber",
+  "schoolPhone",
 ];
 
 // ── Limits ──
@@ -757,23 +779,25 @@ export const CAMPUS_FEATURE_FLAGS = [
 // silently revokes campus entitlements. Strip any trailing status suffix so the
 // plan portion is recovered; already-clean values pass through unchanged.
 export const SUBSCRIPTION_PLANS = [
-  "trial", "free", "starter", "growth",
+  "trial", "starter", "growth",
 ];
 export const SUBSCRIPTION_STATUSES = ["active", "suspended", "expired", "cancelled", "pending"];
 
 // ── Legacy plan aliases ──
 //
-// The published tier structure is Free / Starter / Growth. Older records
+// The published tier structure is Trial / Starter / Growth. Older records
 // (and any status-suffixed value such as `"premiumactive"`) may still carry
 // a retired plan name. Map every retired name onto its surviving tier so a
 // legacy school keeps the entitlements and billing it was sold:
 //
-//   basic      → free     (the old entry-level paid name, now Free)
+//   basic      → trial    (the old entry-level paid name, now Trial)
+//   free       → trial    (the retired permanent-free tier, now Trial)
 //   standard   → starter  (the old mid name, now Starter)
 //   premium    → growth   (the old top name, now Growth — GH₵ 275)
 //   enterprise → growth   (custom top tier folds into Growth)
 export const LEGACY_PLAN_ALIASES = {
-  basic: "free",
+  basic: "trial",
+  free: "trial",
   standard: "starter",
   premium: "growth",
   enterprise: "growth",

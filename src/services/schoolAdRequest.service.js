@@ -7,6 +7,7 @@ import ApiError from "../utils/ApiError.js";
 import auditService from "../utils/auditService.js";
 import { readUploaded } from "../middleware/upload.js";
 import { NOTIFICATION_TYPES, AUDIT_ACTIONS } from "../config/constants.js";
+import { notifyManyBestEffort } from "./notification.service.js";
 
 /**
  * The school's side of advertisement requests.
@@ -161,7 +162,7 @@ export const createSchoolAdRequest = async (data, user, uploaded) => {
       .lean();
 
     if (moderators.length) {
-      await Notification.insertMany(
+      await notifyManyBestEffort(
         moderators.map((moderator) => ({
           userId: moderator._id,
           schoolId,
@@ -177,7 +178,8 @@ export const createSchoolAdRequest = async (data, user, uploaded) => {
             headline,
             hasWriteup: Boolean(writeup),
           },
-        }))
+        })),
+        { label: "ad.request" }
       );
     }
   } catch (error) {

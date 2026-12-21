@@ -59,6 +59,7 @@ export const getSchoolSettings = async (schoolId, requester) => {
       currentYear: school.academic?.currentYear || "",
       termsPerYear: school.academic?.termsPerYear || 3,
       classes: school.academic?.classes || [],
+      finalYearClasses: school.academic?.finalYearClasses || [],
       gradingSystem: school.academic?.gradingSystem || "WAEC",
     },
     sms: {
@@ -130,6 +131,23 @@ export const updateSchoolSettings = async (schoolId, data, requester) => {
     throw new ApiError("brandColor must be a valid hex color (#RRGGBB)", 400, "VALIDATION_ERROR");
   }
 
+  // Validate finalYearClasses array if provided.
+  if (updates.finalYearClasses !== undefined) {
+    if (!Array.isArray(updates.finalYearClasses)) {
+      throw new ApiError("finalYearClasses must be an array", 400, "VALIDATION_ERROR");
+    }
+    if (updates.finalYearClasses.length === 0) {
+      throw new ApiError("finalYearClasses array cannot be empty — at least one class must be able to graduate", 400, "VALIDATION_ERROR");
+    }
+    if (updates.finalYearClasses.length > 50) {
+      throw new ApiError("finalYearClasses array cannot exceed 50 items", 400, "VALIDATION_ERROR");
+    }
+    const unique = new Set(updates.finalYearClasses);
+    if (unique.size !== updates.finalYearClasses.length) {
+      throw new ApiError("finalYearClasses array cannot contain duplicates", 400, "VALIDATION_ERROR");
+    }
+  }
+
   // Apply updates.
   if (updates.brandColor !== undefined) school.brandColor = updates.brandColor;
   if (updates.motto !== undefined) school.motto = updates.motto || "";
@@ -137,6 +155,7 @@ export const updateSchoolSettings = async (schoolId, data, requester) => {
   if (updates.website !== undefined) school.website = updates.website || "";
   if (updates.gpsAddress !== undefined) school.gpsAddress = updates.gpsAddress || "";
   if (updates.classes !== undefined) school.academic.classes = updates.classes;
+  if (updates.finalYearClasses !== undefined) school.academic.finalYearClasses = updates.finalYearClasses;
   if (updates.termsPerYear !== undefined) school.academic.termsPerYear = updates.termsPerYear;
   if (updates.gradingSystem !== undefined) school.academic.gradingSystem = updates.gradingSystem;
 

@@ -6,6 +6,7 @@ import {
   resolveParentMessage,
 } from "../services/parentMessage.service.js";
 
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 /**
  * The school's parent-message inbox.
  *
@@ -30,7 +31,7 @@ export const listParentMessagesController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -44,7 +45,7 @@ export const getParentMessageController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -62,7 +63,7 @@ export const listStudentMessagesController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -76,7 +77,7 @@ export const markParentMessageReadController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -90,7 +91,7 @@ export const resolveParentMessageController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };

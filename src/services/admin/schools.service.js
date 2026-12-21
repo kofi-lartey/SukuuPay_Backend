@@ -469,6 +469,7 @@ export const createSchoolAsPlatform = async (payload = {}, actor) => {
         plan: requestedSubscription.plan || "trial",
         status: subscriptionStatus,
         monthlyFee: Number(requestedSubscription.monthlyFee) || 0,
+        trialStartedAt: requestedSubscription.trialStartedAt || now,
         trialEndsAt,
         currentPeriodStart: requestedSubscription.currentPeriodStart || now,
         currentPeriodEnd,
@@ -827,9 +828,18 @@ export const updateSchoolSubscription = async (schoolId, payload = {}) => {
 
   if (requestedTrialEndsAt) {
     school.subscription.trialEndsAt = requestedTrialEndsAt;
+    if (!school.subscription.trialStartedAt) school.subscription.trialStartedAt = new Date();
   } else if (payload.status === "trial" && !school.subscription.trialEndsAt) {
     const { trialDays } = await getProvisioningDefaults();
+    school.subscription.trialStartedAt = new Date();
     school.subscription.trialEndsAt = addDays(new Date(), Number(trialDays) || 0);
+  }
+
+  // A school returning to trial after a lapse starts a fresh lockdown clock:
+  // clear the expired/lockdown markers so the trial is genuinely live again.
+  if (payload.status === "trial") {
+    school.subscription.expiredAt = null;
+    school.subscription.lockdownEndsAt = null;
   }
 
   const activatingPaidPlan =

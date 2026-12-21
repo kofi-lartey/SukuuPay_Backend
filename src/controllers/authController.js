@@ -21,6 +21,7 @@ import { resolveAccountLinkState } from '../utils/accountLink.js';
 import { ROLES, SCHOOL_JOIN_ROLES } from '../config/constants.js';
 import { SELF_SIGNUP_ROLES } from '../validators/authValidators.js';
 import { isFeatureEnabled } from '../services/platformSettings.service.js';
+import { resolveErrorMessage } from '../middleware/errorHandler.js';
 import {
   emailOtpExpiry,
   generateEmailOtp,
@@ -309,7 +310,7 @@ export const signup = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -362,7 +363,7 @@ export const login = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -383,7 +384,7 @@ export const logout = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -425,7 +426,7 @@ export const refresh = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -489,7 +490,7 @@ export const forgotPassword = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -537,7 +538,7 @@ export const resetPassword = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -561,7 +562,44 @@ export const changePassword = async (req, res) => {
     await user.save();
     return res.status(200).json({ success: true, message: 'Password changed successfully' });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: resolveErrorMessage(error) });
+  }
+};
+
+/**
+ * POST /auth/student/change-password
+ * Student self-service password change when already logged in.
+ */
+export const studentChangePassword = async (req, res) => {
+  try {
+    const student = await Student.findById(req.user._id).select('+password');
+    if (!student) {
+      return res.status(404).json({ success: false, message: 'Student not found' });
+    }
+
+    const { currentPassword, newPassword } = req.body;
+
+    // Verify current password
+    if (!student.password) {
+      return res.status(400).json({
+        success: false,
+        message: 'No password set for this account. Please contact your school administrator.',
+        code: 'NO_PASSWORD_SET'
+      });
+    }
+
+    const isMatch = await student.comparePassword(currentPassword);
+    if (!isMatch) {
+      return res.status(401).json({ success: false, message: 'Current password is incorrect' });
+    }
+
+    // Update password
+    student.password = newPassword;
+    await student.save();
+
+    return res.status(200).json({ success: true, message: 'Password changed successfully' });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -579,23 +617,22 @@ export const studentLogin = async (req, res) => {
     const student = await Student.findOne({
       studentId: String(studentId).trim().toUpperCase(),
       deletedAt: null,
-    });
+    }).select('+password');
 
     if (!student || student.status !== 'active') {
       return res.status(401).json({ success: false, message: 'Invalid student ID or password' });
     }
 
-    const defaultPassword = '1234567890';
-    let ok = false;
-    if (student.password) {
-      ok = await bcrypt.compare(String(password), student.password);
-    } else {
-      ok = String(password) === defaultPassword;
-      if (ok) {
-        student.password = await bcrypt.hash(defaultPassword, 10);
-        await student.save();
-      }
+    // Student must have a password set - no default passwords allowed
+    if (!student.password) {
+      return res.status(401).json({
+        success: false,
+        message: 'No password set for this account. Please contact your school administrator.',
+        code: 'NO_PASSWORD_SET'
+      });
     }
+
+    const ok = await bcrypt.compare(String(password), student.password);
 
     if (!ok) {
       return res.status(401).json({ success: false, message: 'Invalid student ID or password' });
@@ -620,7 +657,7 @@ export const studentLogin = async (req, res) => {
       onboarding: { linked: true, completed: true, nextRoute: '/student' },
     });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -665,7 +702,7 @@ export const verifyEmail = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -730,7 +767,7 @@ export const resendVerification = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };

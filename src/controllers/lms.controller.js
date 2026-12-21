@@ -2,6 +2,7 @@ import { StudyPlan, Assessment, Submission, Meeting } from "../models/LMS.js";
 import { Student } from "../models/studentModel.js";
 import { resolveTeacherClasses } from "../utils/teacherScope.js";
 import * as lmsService from "../services/lms.service.js";
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 
 const teacherId = (req) => req.teacher._id;
 const schoolId = (req) => req.teacher.schoolId;
@@ -17,7 +18,7 @@ const campusIdOf = (req) =>
 const fail = (res, e) => {
   const status = e.status || (e.name === "CastError" ? 400 : 500);
   const code = e.code || (e.name === "CastError" ? "INVALID_ID" : "ERROR");
-  res.status(status).json({ success: false, message: e.message, ...(code !== "ERROR" ? { code } : {}) });
+  res.status(status).json({ success: false, message: resolveErrorMessage(e), ...(code !== "ERROR" ? { code } : {}) });
 };
 
 // ── Study Plans ──
@@ -283,7 +284,7 @@ export const importLms = async (req, res) => {
         }
         created++;
       } catch (e) {
-        errors.push(e.message);
+        errors.push(resolveErrorMessage(e));
       }
     }
     res.status(errors.length ? 422 : 200).json({ success: errors.length === 0, created, errors });

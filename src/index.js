@@ -1,5 +1,5 @@
 import express from 'express';
-import { MONGODB_URI, PORT } from './config/env.js';
+import { MONGODB_URI, PORT, SECRET, NODE_ENV, CLIENT_URL } from './config/env.js';
 import cors from 'cors';
 import mongoose from 'mongoose';
 import job from './utils/cron.js';
@@ -8,6 +8,9 @@ import healthCheckJob from './jobs/healthCheck.job.js';
 import teacherAttendanceJob from './jobs/teacherAttendance.job.js';
 import reportJob from './jobs/reportJob.js';
 import subscriptionGraceJob from './jobs/subscriptionGrace.job.js';
+import trialExpiryJob from './jobs/trialExpiry.job.js';
+import smsQueueJob from './jobs/smsQueue.job.js';
+import durableSchedulersJob from './jobs/durableSchedulers.job.js';
 import routes from './routes/index.js';
 import { healthRoute } from './routes/health.routes.js';
 import { whatsappRoute } from './routes/whatsapp.routes.js';
@@ -16,6 +19,7 @@ import errorHandler from './middleware/errorHandler.js';
 import { recordRequestError } from './utils/errorBuffer.js';
 import { ensureSuperAdmin } from './boot/ensureSuperAdmin.js';
 import { migrateGateways } from './boot/migrateGateways.js';
+import { migrateFreePlans } from './boot/migrateFreePlans.js';
 import { reconcileProviderIdIndex } from './boot/reconcileProviderIdIndex.js';
 import { reconcileNullableUniqueIndexes } from './boot/reconcileNullableUniqueIndexes.js';
 import { reconcileDeclaredIndexSpecs } from './boot/reconcileDeclaredIndexSpecs.js';
@@ -23,6 +27,16 @@ import { setCommunityIO } from './services/communityEventEmitter.js';
 import { Server } from 'socket.io';
 import createCommunityGateway from './sockets/communityGateway.js';
 import { setVerificationIO } from './sockets/verificationGateway.js';
+
+// Validate critical secrets at startup
+if (!SECRET || SECRET.length < 32) {
+  console.error('FATAL: JWT_SECRET must be set and at least 32 characters long');
+  process.exit(1);
+}
+if (NODE_ENV === 'production' && SECRET === 'dev-secret') {
+  console.error('FATAL: Production JWT_SECRET cannot be the default value');
+  process.exit(1);
+}
 
 const app = express();
 
@@ -32,6 +46,9 @@ healthCheckJob.start(); // Every 5 min: probes MongoDB, payment gateways and SMS
 teacherAttendanceJob.start(); // Every 5 min: marks missed teacher periods
 reportJob.start(); // Every minute: processes queued report export jobs
 subscriptionGraceJob.start(); // Every hour: locks grace-period subscriptions whose seven-day window has elapsed
+trialExpiryJob.start(); // Every hour: flips lapsed three-month trials to `expired` and starts the lockdown
+smsQueueJob.start(); // Every minute: drains queued/scheduled SMS broadcasts (durable, was manual-only)
+durableSchedulersJob.start(); // Every minute: runs due scheduled email/WhatsApp jobs (durable, restart-safe)
 app.set('trust proxy', 1);
 
 // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
@@ -52,7 +69,30 @@ const captureRawBody = (req, res, buf) => {
 app.use(express.json({ verify: captureRawBody }));
 // Arkesel posts its delivery report as a form, which needs the same treatment.
 app.use(express.urlencoded({ extended: true, verify: captureRawBody }));
-app.use(cors());
+
+// CORS configuration - restrict origins in production
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || CLIENT_URL || '').split(',').map(o => o.trim()).filter(Boolean);
+const isProd = NODE_ENV === 'production';
+// Local dev servers (Vite/CRA) run on a loopback host with an arbitrary port.
+// They are only ever auto-allowed outside production, so a deployed API never
+// accepts an unlisted origin.
+const isLoopbackOrigin = (origin) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(origin);
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Allow requests with no origin (mobile apps, curl, server-to-server).
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.includes(origin)) return callback(null, true);
+    if (!isProd && isLoopbackOrigin(origin)) return callback(null, true);
+    // Reject with a CORS-flavoured error the error handler can answer as 403,
+    // rather than an unhandled throw.
+    const err = new Error('Not allowed by CORS');
+    err.status = 403;
+    err.code = 'CORS_NOT_ALLOWED';
+    return callback(err);
+  },
+  credentials: true,
+};
+app.use(cors(corsOptions));
 
 // Health, version and ping are mounted at the root: a load balancer and an
 // uptime monitor reach them before any path prefix is applied.
@@ -109,10 +149,7 @@ const server = app.listen(PORT, () => {
 // HTTP server Express is already listening on, so no port and no proxy config
 // is introduced; only the upgrade path and a namespace.
 const io = new Server(server, {
-  cors: {
-    origin: true,
-    credentials: true,
-  },
+  cors: corsOptions,
 });
 
 // Create the community gateway and attach connection handlers to the io instance.
@@ -150,6 +187,9 @@ mongoose.connect(MONGODB_URI)
     // (hubtel, paystack, arke, mnotify) to the sole active gateway, moolre.
     // Idempotent Ã¢â‚¬â€ re-runs are a no-op.
     await migrateGateways();
+    // One-shot migration: retire the permanent `free` plan, moving any school
+    // still on it onto a fresh three-month trial. Idempotent — re-runs are a no-op.
+    await migrateFreePlans();
     // Replace the legacy unique `providerId` index (which indexed explicit
     // `null`s, so only one password-only invite could ever succeed per
     // database) with the declared partial one. Idempotent Ã¢â‚¬â€ re-runs are a no-op.

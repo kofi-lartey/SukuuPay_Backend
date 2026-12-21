@@ -33,7 +33,10 @@ import {
   clearRepeatController,
   graduateStudentController,
   bulkGraduateStudentsController,
+  bulkRepeatStudentsController,
   transferOutStudentController,
+  transferToSHSController,
+  bulkTransferSHSController,
   getAlumniController,
   getCohortsController,
   getCohortDetailController,
@@ -75,7 +78,10 @@ import {
   clearRepeatSchema,
   graduateStudentSchema,
   bulkGraduateSchema,
+  bulkRepeatSchema,
   transferOutSchema,
+  transferSHSSchema,
+  bulkTransferSHSSchema,
   alumniQuerySchema,
   cohortsQuerySchema,
   cohortDetailQuerySchema,
@@ -456,6 +462,34 @@ studentRoute.post(
   validate(schoolIdParamSchema, "params"),
   validate(bulkGraduateSchema),
   bulkGraduateStudentsController
+);
+
+studentRoute.post(
+  "/students/bulk-repeat/:schoolId",
+  authenticate,
+  requireSchoolAdmin,
+  validate(schoolIdParamSchema, "params"),
+  validate(bulkRepeatSchema),
+  bulkRepeatStudentsController
+);
+
+// ── Transfer to SHS (Senior High School) ──
+studentRoute.post(
+  "/students/:id/transfer-shs",
+  authenticate,
+  requireSchoolAdmin,
+  validate(studentIdParamSchema, "params"),
+  validate(transferSHSSchema),
+  transferToSHSController
+);
+
+studentRoute.post(
+  "/students/bulk-transfer-shs/:schoolId",
+  authenticate,
+  requireSchoolAdmin,
+  validate(schoolIdParamSchema, "params"),
+  validate(bulkTransferSHSSchema),
+  bulkTransferSHSController
 );
 
 // ── Transfer out ──

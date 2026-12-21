@@ -1,3 +1,4 @@
+import { resolveErrorMessage } from "../../middleware/errorHandler.js";
 import {
   startImpersonation,
   endImpersonation,
@@ -84,7 +85,7 @@ export const startImpersonationController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       ...(error.code ? { code: error.code } : {}),
     });
   }
@@ -164,7 +165,7 @@ export const endImpersonationController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       ...(error.code ? { code: error.code } : {}),
     });
   }
@@ -186,7 +187,7 @@ export const listImpersonationSessionsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       ...(error.code ? { code: error.code } : {}),
     });
   }
@@ -207,7 +208,7 @@ export const getImpersonationSessionController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       ...(error.code ? { code: error.code } : {}),
     });
   }

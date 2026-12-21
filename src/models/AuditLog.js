@@ -39,6 +39,7 @@ const AUDIT_ACTIONS = [
   "sms.dlr_update",
   "sms.bulk_send",
   "sms.job_cancel",
+  "sms.job_recover",
   "sms.template_create",
   "sms.template_update",
   "sms.template_delete",
@@ -220,6 +221,9 @@ const AUDIT_ACTIONS = [
   "plan.installment_update",
   "plan.request",
 
+  // ── Subscription lifecycle ──
+  "subscription.trial_expired",
+
   // ── Payments ──
   "payment.initiate",
   "payment.record_manual",
@@ -275,6 +279,10 @@ const AUDIT_ACTIONS = [
   "timetable.withdraw",
   "timetable.approve",
   "timetable.reject",
+  "lesson_plan.submit",
+  "lesson_plan.withdraw",
+  "lesson_plan.approve",
+  "lesson_plan.return",
 
   // ── Grade approval workflow ─────────────────────────────────────────────
   // Submit (a teacher sends a class in), approve and reject (a headmaster

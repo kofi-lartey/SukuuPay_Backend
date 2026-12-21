@@ -196,7 +196,7 @@ export const FEATURES = {
 export const TIERS = {
   free: {
     marketing: 'Free',
-    server: ['trial', 'free'],
+    server: ['trial'],
     inheritance: null, // base tier
     features: [
       // Core (inherited)

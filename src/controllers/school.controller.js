@@ -14,6 +14,7 @@ import {
   decideJoinRequest,
 } from "../services/school.service.js";
 import { extractPublicId, deleteFromCloudinary } from "../middleware/upload.js";
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 
 // ─────────────────────────────────────────────
 // CREATE SCHOOL
@@ -39,7 +40,7 @@ export const createSchoolController = async (req, res) => {
 
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -76,7 +77,7 @@ export const createMySchoolController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -116,7 +117,7 @@ export const joinSchoolController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -135,7 +136,7 @@ export const listJoinRequestsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -161,7 +162,7 @@ export const decideJoinRequestController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -184,7 +185,7 @@ export const listSchoolsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -204,7 +205,7 @@ export const getSchoolController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -224,7 +225,7 @@ export const updateSchoolController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -274,7 +275,7 @@ export const updateSchoolLogoController = async (req, res) => {
 
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -323,7 +324,7 @@ export const updateSchoolStampController = async (req, res) => {
 
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -352,7 +353,7 @@ export const suspendSchoolController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -371,7 +372,7 @@ export const archiveSchoolController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };

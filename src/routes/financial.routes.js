@@ -10,6 +10,7 @@ import {
 import { authenticate, authorize } from "../middleware/authenticate.js";
 import { requireCampusTier, requireCampusAccess } from "../middleware/campus.middleware.js";
 import { validate } from "../middleware/validate.js";
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 import { DisbursementBatch } from "../models/DisbursementBatch.js";
 import {
   batchIdParamSchema,
@@ -37,7 +38,7 @@ const requireCampusAccessMiddleware = async (req, res, next) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       ...(error.code ? { code: error.code } : {}),
     });
   }

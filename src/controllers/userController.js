@@ -131,7 +131,7 @@ const deliverInvitationEmail = async ({
     await sendEmail({ to: user.email, toName: user.name, subject, html, text });
     return { sent: true };
   } catch (error) {
-    return { sent: false, reason: error.message };
+    return { sent: false, reason: resolveErrorMessage(error) };
   }
 }; 
 
@@ -145,7 +145,7 @@ export const inviteUser = async (req, res) => {
     if (roleCheck.error) {
       return res.status(roleCheck.error.status).json({
         success: false,
-        message: roleCheck.error.message,
+        message: resolveErrorMessage(roleCheck.error),
         code: roleCheck.error.code,
       });
     }
@@ -155,7 +155,7 @@ export const inviteUser = async (req, res) => {
     if (schoolError) {
       return res.status(schoolError.status).json({
         success: false,
-        message: schoolError.message,
+        message: resolveErrorMessage(schoolError),
         code: schoolError.code,
       });
     }
@@ -306,8 +306,8 @@ export const inviteUser = async (req, res) => {
        // field stays false forever, which on a backend without the SCHOOL_JOIN_ROLES
        // branch in `onboardingBlock` sends them through onboarding again.
        onboardingCompleted: SCHOOL_JOIN_ROLES.includes(targetRole),
-          type: 'system.alert',
-          title: `Invitation to ${user.name} was not delivered`,
+           type: 'system.error',
+           title: `Invitation to ${user.name} was not delivered`,
           message: `The account was created, but the email to ${user.email} failed to send. Re-send the invitation so ${user.name.split(' ')[0]} can sign in.`,
           link: '/dashboard/user-management',
         });
@@ -404,7 +404,7 @@ export const inviteUser = async (req, res) => {
     }
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -508,7 +508,7 @@ export const resendUserInvite = async (req, res) => {
     if (error.name === 'CastError') {
       return res.status(400).json({ success: false, message: 'Invalid user ID' });
     }
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -553,7 +553,7 @@ export const listUsers = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -590,7 +590,7 @@ export const getUser = async (req, res) => {
     }
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -723,7 +723,7 @@ export const updateUser = async (req, res) => {
     }
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -804,7 +804,7 @@ export const changeUserRole = async (req, res) => {
     }
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -878,7 +878,7 @@ export const deleteUser = async (req, res) => {
     }
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };

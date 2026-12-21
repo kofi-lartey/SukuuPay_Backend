@@ -201,7 +201,7 @@ const schoolModel = new mongoose.Schema(
     subscription: {
       plan: {
         type: String,
-        enum: ["trial", "free", "starter", "growth"],
+        enum: ["trial", "starter", "growth"],
         default: "trial",
       },
       status: {
@@ -209,7 +209,17 @@ const schoolModel = new mongoose.Schema(
         enum: ["active", "grace", "locked", "suspended", "expired", "cancelled", "trial"],
         default: "trial",
       },
+      // Start of the current trial window. Set at provisioning and when an
+      // administrator (re)starts a trial, so the length is auditable.
+      trialStartedAt: { type: Date, default: null },
       trialEndsAt: { type: Date, default: null },
+      // When the trial lapsed into `expired` without an upgrade.
+      expiredAt: { type: Date, default: null },
+      // End of the mandatory three-month lockdown that follows an un-upgraded
+      // trial. Access stays blocked until the school upgrades (or this passes,
+      // at which point it is still blocked until upgrade — the date is the
+      // floor, not an auto-unlock).
+      lockdownEndsAt: { type: Date, default: null },
       currentPeriodStart: { type: Date, default: null },
       currentPeriodEnd: { type: Date, default: null },
       gracePeriodEnd: { type: Date, default: null },
@@ -504,22 +514,11 @@ const schoolModel = new mongoose.Schema(
       currentTerm: { type: String, default: "" },
       currentYear: { type: String, default: new Date().getFullYear().toString() },
       termsPerYear: { type: Number, default: 3, min: 1, max: 4 },
-      classes: [{ type: String, trim: true }],
+      classes: [{ type: mongoose.Schema.Types.Mixed }],
       /**
-       * The classes a student may graduate from, when the school is not shaped
-       * like the last-three assumption.
-       *
-       * `getFinalYearClassesFrom` falls back to `classes.slice(-3)`, which is
-       * right for a school running JHS 1–3 and wrong for every other shape. A
-       * Ghanaian basic-and-JHS school listing `Nursery 1 … Primary 6, JHS 1–3`
-       * has its last three as JHS 1–3, so a JHS 1 student passed
-       * `graduateStudent`'s "not in a final year class" guard — the guard was
-       * protecting nothing. Naming the final years explicitly is what makes both
-       * graduation and the cohort data correct, and it is one field rather than
-       * the `Class` collection the module spec proposes.
-       *
-       * Empty means "use the fallback", so a school that has not set it behaves
-       * exactly as before.
+       * The classes a student may graduate from. This is now REQUIRED —
+       * the last-three heuristic fallback has been removed.
+       * Schools must explicitly configure which classes are final-year.
        */
       finalYearClasses: [{ type: String, trim: true }],
       gradingSystem: {
@@ -626,6 +625,9 @@ schoolModel.index({ status: 1, region: 1 });
  * scan without it.
  */
 schoolModel.index({ status: 1, "subscription.status": 1 });
+// Trial-expiry sweep: finds live trials whose `trialEndsAt` has passed. The
+// existing `{ status, subscription.status }` index cannot serve the date range.
+schoolModel.index({ "subscription.status": 1, "subscription.trialEndsAt": 1 });
 schoolModel.index({ tags: 1, status: 1 });
 schoolModel.index({ onboardingCompletedAt: 1 });
 schoolModel.index({ verificationStatus: 1, verificationTier: 1 });

@@ -11,6 +11,7 @@ import {
   resendVerification,
   me,
   changePassword,
+  studentChangePassword,
 } from '../controllers/authController.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { validate } from '../middleware/validate.js';
@@ -26,6 +27,7 @@ import {
   paramsTokenSchema,
   resetPasswordParamsSchema,
   resetPasswordSchema,
+  studentChangePasswordSchema,
 } from '../validators/authValidators.js';
 
 export const authRoute = Router();
@@ -63,3 +65,6 @@ authRoute.post('/auth/verify-email/:token', otpLimiter, validate(paramsTokenSche
 authRoute.post('/auth/resend-verification', emailLimiter, validate(resendVerificationSchema), resendVerification);
 authRoute.get('/auth/me', authenticate, me);
 authRoute.post('/auth/change-password', authenticate, otpLimiter, changePassword);
+
+// Student password change endpoint
+authRoute.post('/auth/student/change-password', authenticate, otpLimiter, validate(studentChangePasswordSchema), studentChangePassword);

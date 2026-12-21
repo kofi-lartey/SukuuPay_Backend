@@ -12,6 +12,7 @@ import { sendSms } from "../utils/smsService.js";
 import { uploadAudioBuffer } from "../utils/cloudinary.js";
 import { CLOUDINARY_UPLOAD_FOLDER } from "../config/env.js";
 import { AUDIT_ACTIONS, NOTIFICATION_TYPES } from "../config/constants.js";
+import { notifyManyBestEffort } from "./notification.service.js";
 import { consumeRateLimit, peekRateLimit, RateLimitError } from "../utils/rateLimiter.js";
 import { PAY_PORTAL_LIMITS } from "../middleware/rateLimit.js";
 import {
@@ -1120,15 +1121,10 @@ const notifyAdmins = async (recipients, { type, title, message, meta, link }) =>
 
   if (!rows.length) return { written: 0 };
 
-  try {
-    const result = await Notification.insertMany(rows, { ordered: false });
-    return { written: result.length };
-  } catch (error) {
-    // The ParentMessage row is already written, so the message is recorded.
-    // Re-throw so the caller can decide how honestly to report the failure
-    // instead of telling the parent "the school was notified" when it wasn't.
-    throw error;
-  }
+  // Best-effort: the ParentMessage / plan is already written, so a failed
+  // in-app alert must not fail the request. The helper logs and swallows the
+  // failure and reports how many rows were written.
+  return notifyManyBestEffort(rows, { label: "notifyAdmins" });
 };
 
 /**

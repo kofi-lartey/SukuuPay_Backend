@@ -7,6 +7,7 @@ import {
 } from "../services/upload.service.js";
 import { extractPublicId, deleteFromCloudinary } from "../middleware/upload.js";
 
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 // ── POST /upload/student-photo — upload a single student photo ──
 export const uploadStudentPhotoController = async (req, res) => {
   try {
@@ -38,7 +39,7 @@ export const uploadStudentPhotoController = async (req, res) => {
 
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -74,7 +75,7 @@ export const uploadStudentPhotosBulkController = async (req, res) => {
 
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -107,7 +108,7 @@ export const uploadSchoolLogoController = async (req, res) => {
 
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -149,7 +150,7 @@ export const uploadUserAvatarController = async (req, res) => {
 
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -167,7 +168,7 @@ export const deleteUserAvatarController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };

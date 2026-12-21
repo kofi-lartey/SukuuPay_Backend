@@ -8,6 +8,7 @@ import {
   setDefaultIdCardTemplate,
 } from "../services/idCardTemplate.service.js";
 
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 // ── GET /id-card-templates — list all templates ──
 export const listIdCardTemplatesController = async (req, res) => {
   try {
@@ -21,7 +22,7 @@ export const listIdCardTemplatesController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -39,7 +40,7 @@ export const getIdCardTemplateController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -57,7 +58,7 @@ export const createIdCardTemplateController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -75,7 +76,7 @@ export const updateIdCardTemplateController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -93,7 +94,7 @@ export const deleteIdCardTemplateController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -111,7 +112,7 @@ export const duplicateIdCardTemplateController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -129,7 +130,7 @@ export const setDefaultIdCardTemplateController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };

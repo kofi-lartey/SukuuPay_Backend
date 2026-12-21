@@ -35,9 +35,9 @@ const TEACHING_ROLES = ["teacher", "school_admin"];
 /** The school's live class names, or an empty list. */
 const readClassNames = async (schoolId) => {
   const school = await School.findById(schoolId).select("academic.classes").lean();
-  return Array.isArray(school?.academic?.classes)
-    ? school.academic.classes.filter(Boolean)
-    : [];
+  const raw = Array.isArray(school?.academic?.classes) ? school.academic.classes : [];
+  // Handle both old format (string array) and new format (object array)
+  return raw.map(c => (typeof c === 'string' ? c : c.name)).filter(Boolean);
 };
 
 /** The school exists and names this class, or throw. */
@@ -88,16 +88,21 @@ const loadTeacher = async (schoolId, teacherUserId) => {
  * dashboard load.
  */
 export const listClasses = async (schoolId, { search } = {}) => {
-  let names = await readClassNames(schoolId);
+  const school = await School.findById(schoolId).select("academic.classes").lean();
+  let raw = Array.isArray(school?.academic?.classes) ? school.academic.classes : [];
+  // Handle both old format (string array) and new format (object array)
+  let classes = raw.map(c => (typeof c === 'string' ? { name: c } : c)).filter(c => c.name);
+
   if (search) {
     const rx = new RegExp(String(search).trim(), "i");
-    names = names.filter((name) => rx.test(name));
+    classes = classes.filter(c => rx.test(c.name));
   }
-  names.sort((a, b) => a.localeCompare(b));
+  classes.sort((a, b) => a.name.localeCompare(b.name));
 
-  if (!names.length) return { classes: [] };
+  if (!classes.length) return { classes: [] };
 
   const schoolObjectId = new mongoose.Types.ObjectId(String(schoolId));
+  const names = classes.map(c => c.name);
 
   const studentCounts = await Student.aggregate([
     {
@@ -133,10 +138,12 @@ export const listClasses = async (schoolId, { search } = {}) => {
   const teachersByClass = new Map(teacherCounts.map((r) => [r._id, r.count]));
 
   return {
-    classes: names.map((className) => ({
-      className,
-      studentCount: studentsByClass.get(className) || 0,
-      teacherCount: teachersByClass.get(className) || 0,
+    classes: classes.map(c => ({
+      className: c.name,
+      gradeLevel: c.gradeLevel,
+      stream: c.stream,
+      studentCount: studentsByClass.get(c.name) || 0,
+      teacherCount: teachersByClass.get(c.name) || 0,
     })),
   };
 };
@@ -145,13 +152,12 @@ export const listClasses = async (schoolId, { search } = {}) => {
  * Create a class by adding its name to the school's list.
  *
  * A duplicate name is a 409 — two "JHS 2A"s would make every `className` read
- * ambiguous, because the name *is* the address. `room`, `capacity`, `level` and
- * a `subjects` list are deliberately not accepted: they are fields a Class
- * *document* would hold, and this product has none. Retiring them is what keeps
- * the one-list invariant.
+ * ambiguous, because the name *is* the address.
+ * `gradeLevel` (0-12) and `stream` (optional, e.g., "A", "B") enable robust
+ * promotion logic that understands grade progression across streams.
  */
 export const createClass = async (schoolId, userId, payload) => {
-  const { className } = payload;
+  const { className, gradeLevel, stream } = payload;
   if (!className || className.trim().length < 2) {
     throw new ApiError("className is required", 400, "VALIDATION_ERROR");
   }
@@ -162,9 +168,17 @@ export const createClass = async (schoolId, userId, payload) => {
     throw new ApiError("A class with that name already exists", 409, "DUPLICATE");
   }
 
+  const classDoc = { name };
+  if (typeof gradeLevel === 'number' && gradeLevel >= 0 && gradeLevel <= 12) {
+    classDoc.gradeLevel = gradeLevel;
+  }
+  if (stream && stream.trim().length === 1) {
+    classDoc.stream = stream.trim().toUpperCase();
+  }
+
   await School.updateOne(
     { _id: schoolId },
-    { $addToSet: { "academic.classes": name } }
+    { $addToSet: { "academic.classes": classDoc } }
   );
 
   await auditLog({
@@ -172,10 +186,10 @@ export const createClass = async (schoolId, userId, payload) => {
     entity: "Class",
     userId,
     schoolId,
-    meta: { className: name },
+    meta: { className: name, gradeLevel: classDoc.gradeLevel, stream: classDoc.stream },
   });
 
-  return { className: name, studentCount: 0, teacherCount: 0 };
+  return { className: name, gradeLevel: classDoc.gradeLevel, stream: classDoc.stream, studentCount: 0, teacherCount: 0 };
 };
 
 /**
@@ -206,7 +220,7 @@ export const archiveClass = async (schoolId, userId, className) => {
 
   await School.updateOne(
     { _id: schoolId },
-    { $pull: { "academic.classes": className } }
+    { $pull: { "academic.classes": { name: className } } }
   );
   const assignmentClear = await User.updateMany(
     { schoolId, "assignedClasses.className": className },

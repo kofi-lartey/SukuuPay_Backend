@@ -9,6 +9,7 @@ import auditService from "../utils/auditService.js";
 import { requestToPay } from "../utils/mtnApi.js";
 import { getCachedPlatformSettings } from "./platformSettings.service.js";
 import { NOTIFICATION_TYPES, AUDIT_ACTIONS } from "../config/constants.js";
+import { notifyManyBestEffort } from "./notification.service.js";
 
 /**
  * Regulated SMS credit purchase.
@@ -279,16 +280,17 @@ export const submitManualPaymentProof = async (requestId, data, user) => {
 
   const admins = await mongoose.model("User").find({ role: "super_admin", status: "active", deletedAt: null }).select("_id").lean();
   if (admins.length) {
-    await Notification.insertMany(
+    await notifyManyBestEffort(
       admins.map((admin) => ({
         userId: admin._id,
         schoolId: request.schoolId,
         type: NOTIFICATION_TYPES.SMS_REQUEST,
-        title: `SMS manual payment to verify â€” ${request.units.toLocaleString()} units`,
-        message: `${request.requestId}: ${unitsLabel(request.units)} for ${formatPes(request.totalPes)}. Ref: ${request.payment.reference} Â· Submitted: ${request.payment.submittedReference}.`,
+        title: `SMS manual payment to verify — ${request.units.toLocaleString()} units`,
+        message: `${request.requestId}: ${unitsLabel(request.units)} for ${formatPes(request.totalPes)}. Ref: ${request.payment.reference} · Submitted: ${request.payment.submittedReference}.`,
         link: "/admin/sms/credits",
         meta: { requestId: String(request._id), ref: request.requestId },
-      }))
+      })),
+      { label: "sms.request" }
     );
   }
 
@@ -354,18 +356,19 @@ export const onSmsRequestPaymentConfirmed = async (reference, gateway) => {
     .lean();
 
   if (admins.length) {
-    await Notification.insertMany(
+    await notifyManyBestEffort(
       admins.map((admin) => ({
         userId: admin._id,
         schoolId: request.schoolId,
         type: NOTIFICATION_TYPES.SMS_REQUEST,
-        title: `SMS purchase awaiting approval â€” ${request.units.toLocaleString()} units`,
+        title: `SMS purchase awaiting approval — ${request.units.toLocaleString()} units`,
         message: `${request.requestId}: ${unitsLabel(request.units)} for ${formatPes(
           request.totalPes
         )}. Payment received; approve to release the units.`,
         link: "/admin/sms/credits",
         meta: { requestId: String(request._id), ref: request.requestId },
-      }))
+      })),
+      { label: "sms.request" }
     );
   }
 
@@ -713,7 +716,7 @@ const notifySchoolStaff = async (request, { type, title, message, link }) => {
 
     if (!staff.length) return 0;
 
-    await Notification.insertMany(
+    const { written } = await notifyManyBestEffort(
       staff.map((member) => ({
         userId: member._id,
         schoolId: request.schoolId,
@@ -722,9 +725,10 @@ const notifySchoolStaff = async (request, { type, title, message, link }) => {
         message,
         link,
         meta: { requestId: request.requestId },
-      }))
+      })),
+      { label: "sms.request" }
     );
-    return staff.length;
+    return written;
   } catch (error) {
     // Never fail an approval because a notification could not be written. The money is
     // already moved and the ledger row is written; the worst outcome of throwing here

@@ -1,4 +1,5 @@
 import { uploadCommunityAttachment } from "../services/communityUpload.service.js";
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 
 /**
  * `POST /api/community/upload` — one attachment, returned as a `media[]` entry.
@@ -27,7 +28,7 @@ export const uploadCommunityFileController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code || "UPLOAD_FAILED",
     });
   }

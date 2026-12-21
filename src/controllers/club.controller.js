@@ -7,6 +7,7 @@ import {
   softDeleteClub,
   fetchClubMembers,
 } from "../services/club.service.js";
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 
 export const createClubController = async (req, res) => {
   try {
@@ -16,7 +17,7 @@ export const createClubController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -43,7 +44,7 @@ export const listClubsController = async (req, res) => {
       },
     });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -53,7 +54,7 @@ export const getClubController = async (req, res) => {
 
     return res.status(200).json({ success: true, data: club });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -74,7 +75,7 @@ export const updateClubController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -92,7 +93,7 @@ export const toggleClubMembershipController = async (req, res) => {
     // refusal, so joining a password-protected club always looked like an error.
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -106,7 +107,7 @@ export const deleteClubController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }
@@ -127,7 +128,7 @@ export const listClubMembersController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       code: error.code,
     });
   }

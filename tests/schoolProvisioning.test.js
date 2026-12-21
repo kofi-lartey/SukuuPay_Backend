@@ -274,10 +274,10 @@ describe('school routes', () => {
       .map((layer) => `${Object.keys(layer.route.methods)[0].toUpperCase()} ${layer.route.path}`);
 
     for (const expected of [
-      'POST /schools/me',
-      'POST /schools/join',
-      'GET /schools/join-requests',
-      'PUT /schools/join-requests/:requestId',
+      'POST /me',
+      'POST /join',
+      'GET /join-requests',
+      'PUT /join-requests/:requestId',
     ]) {
       assert.ok(mounted.includes(expected), `${expected} is not mounted`);
     }
@@ -288,7 +288,7 @@ describe('school routes', () => {
     // for accounts that do not have one.
     const { schoolRoute } = await import('../src/routes/school.routes.js');
     const layer = schoolRoute.stack.find(
-      (l) => l.route?.path === '/schools/me' && l.route.methods.post
+      (l) => l.route?.path === '/me' && l.route.methods.post
     );
     assert.ok(layer, 'POST /schools/me not found');
     const handlerNames = layer.route.stack.map((l) => l.name);
@@ -306,7 +306,7 @@ describe('school routes', () => {
     // misleading for someone who owns nothing yet.
     const { schoolRoute } = await import('../src/routes/school.routes.js');
     const layer = schoolRoute.stack.find(
-      (l) => l.route?.path === '/schools/:schoolId' && l.route.methods.put
+      (l) => l.route?.path === '/:schoolId' && l.route.methods.put
     );
     assert.ok(layer, 'PUT /schools/:schoolId not found');
     const names = layer.route.stack.map((l) => l.name);

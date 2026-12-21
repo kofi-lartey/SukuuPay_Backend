@@ -1,5 +1,6 @@
 import { getHealth, getVersion, getPing } from '../services/health.service.js';
 
+import { resolveErrorMessage } from '../middleware/errorHandler.js';
 // ── GET /health — full health check ──
 export const healthController = async (_req, res) => {
   try {
@@ -37,7 +38,7 @@ export const versionController = (_req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -49,7 +50,7 @@ export const pingController = (_req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };

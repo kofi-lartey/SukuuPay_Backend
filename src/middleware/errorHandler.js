@@ -36,9 +36,19 @@ const errorHandler = (error, _req, res, _next) => {
   // Duplicate key on a unique index (e.g. email already registered).
   if (error.code === 11000) {
     const field = Object.keys(error.keyValue || {})[0] || 'field';
+    // A unique index is usually on a user-facing field (`email`), but a future
+    // index on a technical field would otherwise read "this sku already exists".
+    const FIELD_LABELS = {
+      email: 'email address',
+      phone: 'phone number',
+      studentId: 'student ID',
+      schoolCode: 'school code',
+      username: 'username',
+    };
+    const label = FIELD_LABELS[field] || field;
     return res.status(409).json({
       success: false,
-      message: `An account with this ${field} already exists`,
+      message: `An account with this ${label} already exists`,
       code: 'DUPLICATE_KEY',
       conflict: error.keyValue || null,
     });

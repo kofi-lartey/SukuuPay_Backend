@@ -42,6 +42,14 @@ const notificationSchema = new mongoose.Schema(
       enum: NOTIFICATION_TYPES,
       required: true,
     },
+    // Lets the bell/UI rank alerts. Defaults to info; set to warning/error/
+    // critical for notifications that need attention rather than a passing note.
+    severity: {
+      type: String,
+      enum: ["info", "warning", "error", "critical"],
+      default: "info",
+      index: true,
+    },
     title: {
       type: String,
       required: true,

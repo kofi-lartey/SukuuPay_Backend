@@ -2,6 +2,7 @@ import { School } from "../models/schoolModel.js";
 import { Campus } from "../models/Campus.js";
 import ApiError from "../utils/ApiError.js";
 import { CAMPUS_PLAN, normalizePlan } from "../config/constants.js";
+import { resolveErrorMessage } from "./errorHandler.js";
 
 /**
  * Resolve the campus id a request is targeting.
@@ -56,7 +57,7 @@ export const requireCampusMembership = async (req, res, next) => {
   } catch (err) {
     const status = err.status || (err.name === "CastError" ? 400 : 500);
     const code = err.code || (err.name === "CastError" ? "INVALID_CAMPUS_ID" : "CAMPUS_ERROR");
-    return res.status(status).json({ success: false, message: err.message, code });
+    return res.status(status).json({ success: false, message: resolveErrorMessage(err), code });
   }
 };
 
@@ -102,7 +103,7 @@ export const requireCampusTier = async (req, res, next) => {
     req.school = school;
     return next();
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: resolveErrorMessage(err) });
   }
 };
 

@@ -1,5 +1,6 @@
 import { School } from "../models/schoolModel.js";
 import { CAMPUS_PLAN, normalizePlan } from "../config/constants.js";
+import { resolveErrorMessage } from "./errorHandler.js";
 
 export const requirePlan = (plans = []) => {
   return async (req, res, next) => {
@@ -24,7 +25,7 @@ export const requirePlan = (plans = []) => {
       req.school = school;
       return next();
     } catch (err) {
-      return res.status(500).json({ success: false, message: err.message });
+      return res.status(500).json({ success: false, message: resolveErrorMessage(err) });
     }
   };
 };

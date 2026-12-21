@@ -130,4 +130,34 @@ export const createNotificationForUser = async (requester, payload) => {
   return createNotification({ ...payload, schoolId });
 };
 
-export default { createNotification, createNotificationForUser };
+// ──────────────────── Best-effort fan-out ────────────────────
+// A notification is a courtesy; the business operation that triggered it has
+// already committed, so a failed badge must never fail the request. These
+// helpers swallow and log failures and report how many rows were written.
+export const notifyManyBestEffort = async (rows, { label = "notification" } = {}) => {
+  if (!Array.isArray(rows) || !rows.length) return { written: 0 };
+  try {
+    const result = await Notification.insertMany(rows, { ordered: false });
+    return { written: result.length };
+  } catch (error) {
+    console.error(`[NOTIFY] ${label} fan-out failed:`, error.message);
+    return { written: 0, error: error.message };
+  }
+};
+
+export const notifyOneBestEffort = async (payload, { label = "notification" } = {}) => {
+  try {
+    const row = await Notification.create(payload);
+    return { written: 1, id: row._id };
+  } catch (error) {
+    console.error(`[NOTIFY] ${label} failed:`, error.message);
+    return { written: 0, error: error.message };
+  }
+};
+
+export default {
+  createNotification,
+  createNotificationForUser,
+  notifyManyBestEffort,
+  notifyOneBestEffort,
+};

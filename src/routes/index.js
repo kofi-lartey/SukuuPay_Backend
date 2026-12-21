@@ -20,6 +20,7 @@ import { parentRoute } from './parent.routes.js';
 import lmsStudentRoute from './lmsStudent.routes.js';
 import aiTutorRoute from './aiTutor.routes.js';
 import { teacherRoute } from './teacher.routes.js';
+import { lessonPlanRoute } from './teacher.lessonPlan.routes.js';
 import lmsRoute from './lms.routes.js';
 import { settingsRoute } from './settings.routes.js';
 import { adminRoute } from './admin.routes.js';
@@ -27,6 +28,7 @@ import { adminAttendanceRoute } from './admin.attendance.routes.js';
 import { adminRecordsRoute } from './admin.records.routes.js';
 import { adminTimetableRoute } from './admin.timetable.routes.js';
 import { adminAcademicRoute } from './admin.academic.routes.js';
+import { adminLessonPlanRoute } from './admin.lessonPlan.routes.js';
 import { healthRoute } from './health.routes.js';
 import { whatsappRoute } from './whatsapp.routes.js';
 import { smsRoute } from './sms.routes.js';
@@ -109,6 +111,7 @@ router.use('/community', communityRoute);
 // — neither takes an id in the query. That is the family they belong to.
 router.use('/teacher', teacherRoute);
 router.use('/teacher/lms', lmsRoute);
+router.use('/teacher/lesson-plans', lessonPlanRoute);
 
 router.use('/settings', settingsRoute);
 
@@ -154,6 +157,7 @@ router.use('/admin', adminTimetableRoute);
 // paths (`/academic`, `/grades`, `/reports/{compile,publish,…}`, `/classes`,
 // `/timetables`) collide with none of the platform console's.
 router.use('/admin', adminAcademicRoute);
+router.use('/admin/lesson-plans', adminLessonPlanRoute);
 
 router.use('/', manualPaymentRoute);
 router.use('/admin', adminRoute);

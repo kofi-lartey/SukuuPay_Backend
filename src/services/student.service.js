@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { Student, deriveNameParts } from "../models/studentModel.js";
 import { School } from "../models/schoolModel.js";
+import { Counter } from "../models/counterModel.js";
 import { PaymentPlan } from "../models/paymentPlanModel.js";
 import {
   generateStudentId,
@@ -1728,12 +1729,52 @@ export const exportStudents = async (query, user) => {
 // ──────────────────── Promotion Helpers ────────────────────
 const getNextClass = async (schoolId, currentClass) => {
   const school = await fetchSchool(schoolId);
-  const classes = school.academic?.classes || [];
-  const currentIndex = classes.indexOf(currentClass);
+  const classObjects = school.academic?.classes || [];
+
+  // Handle both old format (string array) and new format (object array)
+  const classes = classObjects.map(c => (typeof c === 'string' ? { name: c } : c));
+
+  const currentObj = classes.find(c => c.name === currentClass);
+  if (!currentObj) {
+    return null;
+  }
+
+  // If the class has an explicit gradeLevel, find the next grade level
+  if (typeof currentObj.gradeLevel === 'number') {
+    const nextGrade = currentObj.gradeLevel + 1;
+
+    // Find first class with the next grade level
+    const nextClass = classes.find(c => 
+      typeof c.gradeLevel === 'number' && c.gradeLevel === nextGrade
+    );
+
+    if (nextClass) {
+      return nextClass.name;
+    }
+  }
+
+  // Fallback: try to extract grade from name (e.g., "3A" -> 3)
+  const currentGradeMatch = currentClass.match(/^(\d+)/);
+  if (currentGradeMatch) {
+    const currentGrade = parseInt(currentGradeMatch[1], 10);
+    const nextGrade = currentGrade + 1;
+
+    const nextClass = classes.find(c => {
+      const match = c.name.match(/^(\d+)/);
+      return match && parseInt(match[1], 10) === nextGrade;
+    });
+
+    if (nextClass) {
+      return nextClass.name;
+    }
+  }
+
+  // Final fallback: linear next element in the ordered list
+  const currentIndex = classes.findIndex(c => c.name === currentClass);
   if (currentIndex === -1 || currentIndex === classes.length - 1) {
     return null;
   }
-  return classes[currentIndex + 1];
+  return classes[currentIndex + 1].name;
 };
 
 const getFinalYearClasses = async (schoolId) =>
@@ -1742,20 +1783,17 @@ const getFinalYearClasses = async (schoolId) =>
 /**
  * The classes a student may graduate from.
  *
- * `school.academic.finalYearClasses` when the school has named them, and
- * otherwise the last three on the class list.
- *
- * The fallback is a heuristic, and a wrong one for most Ghanaian school shapes.
- * A basic-and-JHS school lists `Nursery 1 … Primary 6, JHS 1, JHS 2, JHS 3`,
- * whose last three are JHS 1–3 — so `graduateStudent`'s "not in a final year
- * class" guard let a JHS 1 student through, and the guard protected nothing. A
- * school that names its final years gets the correct answer; one that has not is
- * no worse off than before, which is why the fallback stays.
+ * Schools MUST explicitly configure `school.academic.finalYearClasses`.
+ * The heuristic fallback (last three classes) has been removed because it
+ * produced incorrect results for most Ghanaian school shapes (e.g., marking
+ * JHS 1 as a final year class when the school runs through JHS 3).
  */
 const getFinalYearClassesFrom = (school) => {
   const named = school?.academic?.finalYearClasses || [];
   if (named.length) return named;
-  return (school?.academic?.classes || []).slice(-3);
+  // Fallback removed: schools MUST configure finalYearClasses explicitly.
+  // Returning empty array will cause graduation to reject with "Not in final year class".
+  return [];
 };
 
 // ──────────────────── Promote Single Student ────────────────────
@@ -1960,6 +1998,111 @@ export const bulkPromoteStudents = async (schoolId, data, user) => {
   };
 };
 
+// ──────────────────── Bulk Repeat Students ────────────────────
+export const bulkRepeatStudents = async (schoolId, data, user) => {
+  const resolvedSchoolId = resolveSchoolId(user, schoolId);
+  if (!resolvedSchoolId) {
+    throw new ApiError("No school in scope", 403, "NO_SCHOOL_SCOPE");
+  }
+
+  await fetchSchool(resolvedSchoolId);
+
+  const { classNames, gradeLevels, studentIds, repeatDate, repeatReason, customReason, notes, dryRun } = data;
+
+  let filter = { schoolId: resolvedSchoolId, deletedAt: null, status: "active", isRepeating: false };
+
+  if (studentIds && studentIds.length > 0) {
+    filter._id = { $in: studentIds.map((id) => new mongoose.Types.ObjectId(id)) };
+  } else if (classNames && classNames.length > 0) {
+    filter.studentClass = { $in: classNames };
+  } else if (gradeLevels && gradeLevels.length > 0) {
+    const school = await fetchSchool(resolvedSchoolId);
+    const classes = school.academic?.classes || [];
+    const matchingClasses = classes.filter((cls) => {
+      const level = cls.match(/\d+/)?.[0];
+      return level != null && gradeLevels.some((g) => String(level) === String(g));
+    });
+    if (matchingClasses.length === 0) {
+      throw new ApiError("No classes found for specified grade levels", 400, "NO_CLASSES_MATCHED");
+    }
+    filter.studentClass = { $in: matchingClasses };
+  }
+
+  const students = await Student.find(filter).lean();
+  if (students.length === 0) {
+    throw new ApiError("No students matched the provided criteria", 400, "NO_STUDENTS_MATCHED");
+  }
+  if (students.length > BULK_LIMIT) {
+    throw new ApiError(
+      `This would repeat ${students.length} students, above the ${BULK_LIMIT} limit for a single request. Repeat by class instead.`,
+      400,
+      "BULK_LIMIT_EXCEEDED"
+    );
+  }
+
+  const repeatDt = repeatDate ? new Date(repeatDate) : new Date();
+  const repeated = [];
+  const skipped = [];
+  const failed = [];
+
+  for (const student of students) {
+    try {
+      if (dryRun) {
+        repeated.push({
+          studentId: student._id,
+          studentNumber: student.studentId,
+          previousClass: student.studentClass,
+          repeatCount: (student.repeatCount || 0) + 1,
+        });
+        continue;
+      }
+
+      const studentDoc = await Student.findById(student._id);
+      studentDoc.isRepeating = true;
+      studentDoc.repeatCount = (studentDoc.repeatCount || 0) + 1;
+      studentDoc.classHistory.push({
+        from: student.studentClass,
+        to: student.studentClass,
+        date: repeatDt,
+        reason: `Repeat: ${repeatReason}${customReason ? ` - ${customReason}` : ""}`,
+        by: user._id,
+      });
+      studentDoc.updatedBy = user._id;
+      await studentDoc.save();
+
+      repeated.push({
+        studentId: studentDoc._id,
+        studentNumber: studentDoc.studentId,
+        previousClass: student.studentClass,
+        repeatCount: studentDoc.repeatCount,
+      });
+    } catch (error) {
+      failed.push({ studentId: student._id, reason: error.message });
+    }
+  }
+
+  await auditService.log({
+    action: "bulk.student_repeat",
+    entity: "Student",
+    entityId: resolvedSchoolId,
+    userId: user._id,
+    schoolId: resolvedSchoolId,
+    meta: { repeated: repeated.length, skipped: skipped.length, failed: failed.length, dryRun },
+  });
+
+  return {
+    summary: {
+      totalProcessed: students.length,
+      repeated: repeated.length,
+      skipped: skipped.length,
+      failed: failed.length,
+    },
+    repeatedStudents: repeated,
+    skippedStudents: skipped,
+    failedStudents: failed,
+  };
+};
+
 // ──────────────────── Preview Promotion ────────────────────
 export const previewPromotion = async (data, user) => {
   const { schoolId, classNames, gradeLevels, studentIds, promotionDate, classCapacity } = data;
@@ -2008,9 +2151,7 @@ export const previewPromotion = async (data, user) => {
   const unmappedStudents = [];
 
   for (const student of students) {
-    const nextClass = classes.indexOf(student.studentClass) !== -1 && classes.indexOf(student.studentClass) < classes.length - 1
-      ? classes[classes.indexOf(student.studentClass) + 1]
-      : null;
+    const nextClass = await getNextClass(resolvedSchoolId, student.studentClass);
 
     if (!nextClass) {
       unmappedStudents.push({ studentId: student._id, reason: "No next level defined for current class" });
@@ -2411,6 +2552,226 @@ export const transferOutStudent = async (id, data, user) => {
   });
 
   return { student: student.toJSON(), transferRecord };
+};
+
+// ──────────────────── Transfer to SHS (Senior High School) ────────────────────
+/**
+ * Transfer a graduating JHS 3 student to Senior High School.
+ * This is a positive progression — the student graduates from JHS and enrolls in SHS.
+ * Unlike transferOut (which is for leaving the system), this marks the student as
+ * graduated and records the SHS placement for alumni tracking.
+ */
+export const transferToSHS = async (id, data, user) => {
+  const student = await loadStudent(id, user);
+  const schoolId = student.schoolId;
+
+  if (student.status !== "active") {
+    throw new ApiError("Only active students can be transferred to SHS", 409, "INVALID_STATUS");
+  }
+
+  if (student.isAlumni) {
+    throw new ApiError("Student already graduated", 409, "ALREADY_GRADUATED");
+  }
+
+  // Verify the student is in a final-year class (JHS 3 or equivalent)
+  const school = await fetchSchool(schoolId);
+  const finalClasses = getFinalYearClassesFrom(school);
+  if (!finalClasses.includes(student.studentClass)) {
+    throw new ApiError("Student is not in a final-year class eligible for SHS transfer", 409, "NOT_FINAL_YEAR");
+  }
+
+  const transferDate = new Date(data.transferDate || new Date());
+  const shsName = data.shsName?.trim();
+  const shsProgram = data.shsProgram?.trim(); // e.g., "General Science", "Business", "Visual Arts"
+  const placementType = data.placementType || "CSSPS"; // CSSPS, SELF_PLACEMENT, PROTOCOL
+
+  // Mark as graduated (Alumni)
+  student.status = "graduated";
+  student.graduationDate = transferDate;
+  student.graduationYear = String(transferDate.getFullYear());
+  student.isAlumni = true;
+  student.graduationType = "COMPLETION";
+  student.certificateNumber = await nextCertificateNumber(schoolId, transferDate.getFullYear());
+  student.honors = "NONE";
+  student.statusReason = `Transferred to ${shsName} (${shsProgram}) via ${placementType}`;
+  student.statusChangedAt = transferDate;
+  
+  // Record SHS placement details
+  student.shsPlacement = {
+    shsName,
+    shsProgram,
+    placementType,
+    placementDate: transferDate,
+    recordsTransferred: Boolean(data.recordsTransferred),
+    contactPerson: data.contactPerson || null,
+    contactPhone: data.contactPhone || null,
+    contactEmail: data.contactEmail || null,
+  };
+  
+  student.updatedBy = user._id;
+  await student.save();
+
+  const placementRecord = {
+    ...student.shsPlacement,
+    studentId: student._id,
+    schoolId,
+    studentName: student.studentName,
+    studentNumber: student.studentId,
+    previousClass: student.studentClass,
+  };
+
+  await auditService.log({
+    action: "student.transfer_shs",
+    entity: "Student",
+    entityId: student._id,
+    userId: user._id,
+    schoolId: student.schoolId,
+    meta: {
+      shsName,
+      shsProgram,
+      placementType,
+      transferDate,
+    },
+  });
+
+  return { student: student.toJSON(), placementRecord };
+};
+
+// ──────────────────── Bulk Transfer to SHS ────────────────────
+export const bulkTransferToSHS = async (schoolId, data, user) => {
+  const resolvedSchoolId = resolveSchoolId(user, schoolId);
+  if (!resolvedSchoolId) {
+    throw new ApiError("No school in scope", 403, "NO_SCHOOL_SCOPE");
+  }
+
+  await fetchSchool(resolvedSchoolId);
+
+  const { studentIds, classNames, shsName, shsProgram, placementType, transferDate, recordsTransferred } = data;
+
+  let filter = { schoolId: resolvedSchoolId, deletedAt: null, status: "active" };
+
+  if (studentIds && studentIds.length > 0) {
+    filter._id = { $in: studentIds.map((id) => new mongoose.Types.ObjectId(id)) };
+  } else if (classNames && classNames.length > 0) {
+    filter.studentClass = { $in: classNames };
+  } else {
+    throw new ApiError("Either studentIds or classNames must be provided", 400, "MISSING_CRITERIA");
+  }
+
+  const students = await Student.find(filter).lean();
+  if (students.length === 0) {
+    throw new ApiError("No eligible students found for SHS transfer", 400, "NO_ELIGIBLE_STUDENTS");
+  }
+  if (students.length > BULK_LIMIT) {
+    throw new ApiError(
+      `This would transfer ${students.length} students to SHS, above the ${BULK_LIMIT} limit for a single request. Run it in batches by class.`,
+      400,
+      "BULK_LIMIT_EXCEEDED"
+    );
+  }
+
+  const school = await fetchSchool(resolvedSchoolId);
+  const finalClasses = getFinalYearClassesFrom(school);
+
+  const trDate = transferDate ? new Date(transferDate) : new Date();
+  const transferred = [];
+  const ineligible = [];
+  const failed = [];
+
+  for (const student of students) {
+    try {
+      if (!finalClasses.includes(student.studentClass)) {
+        ineligible.push({
+          studentId: student._id,
+          studentNumber: student.studentId,
+          reason: "Not in final year class",
+        });
+        continue;
+      }
+
+      if (student.isAlumni) {
+        ineligible.push({
+          studentId: student._id,
+          studentNumber: student.studentId,
+          reason: "Already graduated",
+        });
+        continue;
+      }
+
+      const certNumber = await nextCertificateNumber(resolvedSchoolId, trDate.getFullYear());
+
+      await Student.updateOne(
+        { _id: student._id },
+        {
+          $set: {
+            status: "graduated",
+            graduationDate: trDate,
+            graduationYear: String(trDate.getFullYear()),
+            isAlumni: true,
+            graduationType: "COMPLETION",
+            certificateNumber: certNumber,
+            honors: "NONE",
+            statusReason: `Transferred to ${shsName} (${shsProgram}) via ${placementType}`,
+            statusChangedAt: trDate,
+            shsPlacement: {
+              shsName,
+              shsProgram,
+              placementType: placementType || "CSSPS",
+              placementDate: trDate,
+              recordsTransferred: Boolean(recordsTransferred),
+              contactPerson: data.contactPerson || null,
+              contactPhone: data.contactPhone || null,
+              contactEmail: data.contactEmail || null,
+            },
+            updatedBy: user._id,
+          },
+        }
+      );
+
+      transferred.push({
+        studentId: student._id,
+        studentNumber: student.studentId,
+        studentName: student.studentName,
+        previousClass: student.studentClass,
+        certificateNumber: certNumber,
+      });
+    } catch (err) {
+      failed.push({
+        studentId: student._id,
+        studentNumber: student.studentId,
+        error: err.message,
+      });
+    }
+  }
+
+  if (transferred.length > 0) {
+    await auditService.log({
+      action: "student.bulk_transfer_shs",
+      entity: "Student",
+      userId: user._id,
+      schoolId: resolvedSchoolId,
+      meta: {
+        shsName,
+        shsProgram,
+        placementType: placementType || "CSSPS",
+        transferDate: trDate,
+        count: transferred.length,
+        ineligibleCount: ineligible.length,
+        failedCount: failed.length,
+      },
+    });
+  }
+
+  return {
+    summary: {
+      transferred: transferred.length,
+      ineligible: ineligible.length,
+      failed: failed.length,
+    },
+    transferred,
+    ineligible,
+    failed,
+  };
 };
 
 // ──────────────────── Get Alumni ────────────────────

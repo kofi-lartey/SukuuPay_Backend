@@ -8,6 +8,7 @@ import {
 } from "../controllers/campus.controller.js";
 import { authenticate, authorize } from "../middleware/authenticate.js";
 import { requireCampusTier, requireCampusAccess } from "../middleware/campus.middleware.js";
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 
 export const campusRoute = Router();
 
@@ -29,7 +30,7 @@ const requireCampusAccessMiddleware = async (req, res, next) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       ...(error.code ? { code: error.code } : {}),
     });
   }

@@ -5,6 +5,7 @@ import {
   deleteNotification,
 } from "../services/notification.service.js";
 
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 // ── GET /notifications — list the logged-in user's notifications ──
 export const getNotificationsController = async (req, res) => {
   try {
@@ -19,7 +20,7 @@ export const getNotificationsController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -37,7 +38,7 @@ export const markNotificationReadController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -55,7 +56,7 @@ export const markAllNotificationsReadController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };
@@ -72,7 +73,7 @@ export const deleteNotificationController = async (req, res) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
     });
   }
 };

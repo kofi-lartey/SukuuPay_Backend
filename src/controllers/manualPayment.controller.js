@@ -1,12 +1,13 @@
 import { createManualPaymentIntent, confirmManualPayment } from '../services/manualPayment.service.js';
 
+import { resolveErrorMessage } from '../middleware/errorHandler.js';
 export const initiateManualPaymentController = async (req, res) => {
   try {
     const { amount } = req.body;
     const result = await createManualPaymentIntent(req.params.token, amount);
     return res.status(201).json({ success: true, data: result });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -16,7 +17,7 @@ export const confirmManualPaymentController = async (req, res) => {
     const payment = await confirmManualPayment(referenceCode, amountReceived, req.user._id);
     return res.status(200).json({ success: true, message: "Payment recorded", data: payment });
   } catch (error) {
-    return res.status(error.status || 500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
   }
 };
 
@@ -33,7 +34,7 @@ export const recordManualPaymentController = async (req, res) => {
       .status(error.status || 500)
       .json({
         success: false,
-        message: error.message,
+        message: resolveErrorMessage(error),
         code: error.code || "INTERNAL_ERROR",
       });
   }
@@ -46,7 +47,7 @@ export const resendManualPaymentReceiptController = async (req, res) => {
   } catch (error) {
     return res
       .status(error.status || 500)
-      .json({ success: false, message: error.message, code: error.code || "INTERNAL_ERROR" });
+      .json({ success: false, message: resolveErrorMessage(error), code: error.code || "INTERNAL_ERROR" });
   }
 };
 

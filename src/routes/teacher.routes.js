@@ -1,6 +1,7 @@
 import express from "express";
 import { authenticate } from "../middleware/authenticate.js";
 import { requireSchool } from "../middleware/requireSchool.js";
+import { resolveErrorMessage } from "../middleware/errorHandler.js";
 import { validate } from "../middleware/validate.js";
 import { requireTeacher } from "../middleware/roles.js";
 import {
@@ -91,7 +92,7 @@ router.use((req, res, next) => {
   } catch (error) {
     return res.status(error.status || 500).json({
       success: false,
-      message: error.message,
+      message: resolveErrorMessage(error),
       ...(error.code ? { code: error.code } : {}),
     });
   }

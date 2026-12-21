@@ -118,7 +118,7 @@ export const getParentRecordsPdfController = async (req, res) => {
     return res
       .status(error.status || 500)
       .type("text/plain")
-      .send(error.status ? error.message : "Could not stream the report card.");
+      .send(resolveErrorMessage(error, "Could not stream the report card."));
   }
 };
 
