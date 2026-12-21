@@ -152,12 +152,32 @@ export const createOrUpdateLessonPlan = async (
   schoolId,
   actorUserId,
   actorRole,
-  { classId, subjectId, termId, weekNumber, classSize, lessons }
+  { className, subjectId, termId, weekNumber, classSize, lessons }
 ) => {
-  const classDoc = await Class.findById(classId);
-  if (!classDoc) throw new ApiError("Class not found", 404, "NOT_FOUND");
   const subject = await Subject.findById(subjectId);
   if (!subject) throw new ApiError("Subject not found", 404, "NOT_FOUND");
+
+  let classDoc = await Class.findOne({ className, schoolId });
+  if (!classDoc) {
+    classDoc = await Class.create({
+      className,
+      schoolId,
+      classTeacherId: actorUserId,
+      subjectTeachers: [{ subject: subject.name, teacherId: actorUserId }],
+    });
+  } else {
+    if (!classDoc.classTeacherId) {
+      classDoc.classTeacherId = actorUserId;
+    }
+    const alreadySubjectTeacher = classDoc.subjectTeachers.some(
+      (st) => st.teacherId.equals(actorUserId) && st.subject === subject.name
+    );
+    if (!alreadySubjectTeacher) {
+      classDoc.subjectTeachers.push({ subject: subject.name, teacherId: actorUserId });
+    }
+    await classDoc.save();
+  }
+  const classId = classDoc._id;
   assertPlanScope(
     { classId, subjectId },
     classDoc,

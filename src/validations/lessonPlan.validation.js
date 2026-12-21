@@ -20,7 +20,7 @@ const lesson = Joi.object({
   phase1Resources: Joi.string().optional(),
   phase2Resources: Joi.string().optional(),
   phase3Resources: Joi.string().optional(),
-  boardJson: Joi.array().optional(),
+  boardJson: Joi.alternatives().try(Joi.array(), Joi.string()).allow(null).optional(),
 });
 
 /**
@@ -32,7 +32,7 @@ const lesson = Joi.object({
  * overwrite a whole term's worth of days in one shot.
  */
 export const lessonPlanBodySchema = Joi.object({
-  classId: Joi.string().pattern(OBJECT_ID).required(),
+  className: Joi.string().trim().min(1).max(100).required(),
   subjectId: Joi.string().pattern(OBJECT_ID).required(),
   termId: Joi.string().pattern(OBJECT_ID).required(),
   weekNumber: Joi.number().integer().min(1).max(14).required(),

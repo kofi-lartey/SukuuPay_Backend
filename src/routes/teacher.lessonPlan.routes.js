@@ -54,7 +54,6 @@ router.get(
 
 router.put(
   "/:id",
-  validate(objectIdParamSchema, "params"),
   validate(lessonPlanBodySchema, "body"),
   saveLessonPlanController
 );
