@@ -4,7 +4,7 @@ import { TeacherAssignment } from "../models/TeacherAssignment.js";
 import { Student } from "../models/studentModel.js";
 import { User } from "../models/userModel.js";
 import ApiError from "../utils/ApiError.js";
-import { uploadAudioBuffer, cloudinary } from "../utils/cloudinary.js";
+import { loadTeacherScope } from "../utils/teacherScope.js";
 
 const resolveSchoolId = (user) => (user?.schoolId ? new mongoose.Types.ObjectId(user.schoolId) : null);
 
@@ -24,27 +24,94 @@ const assertAssignment = async (schoolId, teacherId, studentId) => {
 export const listTeacherStudents = async (teacherActor) => {
   const schoolId = new mongoose.Types.ObjectId(teacherActor.schoolId);
   const teacherId = new mongoose.Types.ObjectId(teacherActor._id);
-  const assignments = await TeacherAssignment.find({ schoolId, teacherId, removedAt: null })
-    .populate("studentId")
-    .lean();
+  const [assignments, scope] = await Promise.all([
+    TeacherAssignment.find({ schoolId, teacherId, removedAt: null })
+      .populate("studentId")
+      .lean(),
+    loadTeacherScope(teacherActor, teacherActor.schoolId),
+  ]);
 
-  const seen = new Set();
-  const students = [];
+  // Scope to the teacher's assigned classes so stale/wrong TeacherAssignment
+  // rows (e.g. a class the teacher was removed from, or students who moved to
+  // another class but still have an old assignment row) cannot leak into My
+  // Students. `User.assignedClasses` is the admin-set source of truth for which
+  // classes this teacher has; prefer it. Fall back to the portal scope only when
+  // assignedClasses is empty (individual-pick / not-yet-synced cases). Admin/owner
+  // actors see their full scope.
+  const ADMIN_ROLES = ["school_admin", "super_admin", "owner"];
+  const fromAssigned = Array.isArray(teacherActor.assignedClasses)
+    ? teacherActor.assignedClasses.map((e) => String(e?.className || "").trim()).filter(Boolean)
+    : [];
+  const scopedNames = fromAssigned.length > 0
+    ? fromAssigned
+    : Array.isArray(scope?.classes)
+      ? scope.classes.map((c) => String(c?.className || "").trim()).filter(Boolean)
+      : [];
+  const allowed = !ADMIN_ROLES.includes(teacherActor.role) && scopedNames.length > 0
+    ? new Set(scopedNames.map((n) => n.toLowerCase()))
+    : null;
+
+  const byId = new Map();
+
+  // 1) Students from live TeacherAssignment rows (individual picks / class-mediated
+  //    rows) that belong to the teacher's scoped classes.
   for (const a of assignments) {
     const s = a.studentId;
-    if (!s || seen.has(String(s._id))) continue;
-    seen.add(String(s._id));
-    students.push({
+    if (!s) continue;
+    const id = String(s._id);
+    if (byId.has(id)) continue;
+    const studentCurrentClass = String(s.studentClass || "").trim();
+    const assignmentClass = String(a.className || s.studentClass || "").trim();
+    if (allowed) {
+      const currentOk = studentCurrentClass && allowed.has(studentCurrentClass.toLowerCase());
+      // Drop stale rows for pupils who moved out of the teacher's classes.
+      if (!currentOk) continue;
+    }
+    const className = studentCurrentClass || assignmentClass;
+    byId.set(id, {
       id: s._id,
       studentId: s.studentId,
       name: s.studentName,
-      className: s.studentClass,
+      className,
+      studentClass: s.studentClass,
       status: s.status,
       tag: a.tag || "",
-      assignedClassName: a.className || s.studentClass,
+      assignedClassName: assignmentClass,
     });
   }
-  students.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+
+  // 2) Students currently in the teacher's assigned classes (roster source of
+  //    truth). This covers class-teacher/subject-teacher class assignments where
+  //    TeacherAssignment rows were never created (or are incomplete), so "My
+  //    Students" matches the class roster the teacher actually owns.
+  if (scopedNames.length > 0) {
+    const escapeRegex = (v) => String(v).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const rosterStudents = await Student.find({
+      schoolId,
+      status: "active",
+      deletedAt: null,
+      $or: scopedNames.map((n) => ({ studentClass: new RegExp(`^${escapeRegex(n.trim())}$`, "i") })),
+    })
+      .select("_id studentId studentName studentClass status")
+      .lean();
+
+    for (const s of rosterStudents) {
+      const id = String(s._id);
+      if (byId.has(id)) continue;
+      byId.set(id, {
+        id: s._id,
+        studentId: s.studentId,
+        name: s.studentName,
+        className: s.studentClass || "",
+        studentClass: s.studentClass,
+        status: s.status,
+        tag: "",
+        assignedClassName: s.studentClass || "",
+      });
+    }
+  }
+
+  const students = [...byId.values()].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
   return students;
 };
 
