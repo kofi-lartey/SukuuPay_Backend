@@ -5,6 +5,8 @@ import {
   publishClassReports,
   unpublishClassReports,
   getReportReviewQueue,
+  getTeacherReviewQueue,
+  getTeacherReviewCard,
 } from "../../services/admin/recordsApproval.service.js";
 import { resolveErrorMessage } from "../../middleware/errorHandler.js";
 
@@ -113,6 +115,46 @@ export const getReportReviewQueueController = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Review queue loaded",
+      data: result,
+    });
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      success: false,
+      message: resolveErrorMessage(error),
+      ...(error.code ? { code: error.code } : {}),
+    });
+  }
+};
+
+export const getTeacherReviewQueueController = async (req, res) => {
+  try {
+    const result = await getTeacherReviewQueue(
+      req.user.schoolId,
+      req.user._id,
+      req.query
+    );
+    return res.status(200).json({
+      success: true,
+      message: "Teacher review queue loaded",
+      data: result,
+    });
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      success: false,
+      message: resolveErrorMessage(error),
+      ...(error.code ? { code: error.code } : {}),
+    });
+  }
+};
+
+export const getTeacherReviewCardController = async (req, res) => {
+  try {
+    const result = await getTeacherReviewCard(req.user.schoolId, req.user._id, {
+      recordId: req.params.recordId,
+    });
+    return res.status(200).json({
+      success: true,
+      message: "Report card loaded",
       data: result,
     });
   } catch (error) {

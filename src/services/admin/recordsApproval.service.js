@@ -2,10 +2,12 @@ import mongoose from "mongoose";
 import { ReportCard } from "../../models/ReportCard.js";
 import { Grade } from "../../models/Grade.js";
 import { Student } from "../../models/studentModel.js";
+import { User } from "../../models/userModel.js";
 import { Attendance } from "../../models/Attendance.js";
 import { School } from "../../models/schoolModel.js";
 import { log as auditLog } from "../../utils/auditService.js";
 import { AUDIT_ACTIONS } from "../../config/constants.js";
+import { loadTeacherScope, assertTeacherScope } from "../../utils/teacherScope.js";
 import { gradeForScore } from "../../utils/gradeBands.js";
 import {
   buildSubjectResults,
@@ -362,6 +364,7 @@ export const publishClassReports = async (schoolId, userId, payload) => {
     term,
     academicYear,
     status: { $in: ["draft", "review"] },
+    "teacherApproval.status": "approved",
     deletedAt: null,
   });
   if (ready === 0) {
@@ -373,7 +376,15 @@ export const publishClassReports = async (schoolId, userId, payload) => {
   }
 
   const result = await ReportCard.updateMany(
-    { schoolId, className, term, academicYear, status: { $in: ["draft", "review"] }, deletedAt: null },
+    {
+      schoolId,
+      className,
+      term,
+      academicYear,
+      status: { $in: ["draft", "review"] },
+      "teacherApproval.status": "approved",
+      deletedAt: null,
+    },
     {
       $set: {
         status: "published",
@@ -390,7 +401,13 @@ export const publishClassReports = async (schoolId, userId, payload) => {
     entity: "ReportCard",
     userId,
     schoolId,
-    meta: { className, term, academicYear, published: result.modifiedCount },
+    meta: {
+      className,
+      term,
+      academicYear,
+      published: result.modifiedCount,
+      filter: "teacher_approval_approved",
+    },
   });
 
   await attachReportCardPdfs(schoolId, { className, term, academicYear });
@@ -478,6 +495,195 @@ export const getReportReviewQueue = async (schoolId, { term, academicYear } = {}
   ]);
 
   return { queue: grouped };
+};
+
+/**
+ * The teacher's review queue: every card in `review`, scoped to the classes
+ * the caller is assigned to. Read-only preview — no state changes.
+ *
+ * Returns one row per card with the student's name, id and class flattened on
+ * so the UI can render a roster without a second pass. Sorted by class then
+ * student name so a teacher works through a class in register order.
+ */
+export const getTeacherReviewQueue = async (
+  schoolId,
+  userId,
+  { className, term, academicYear } = {}
+) => {
+  if (className && (!term || !academicYear)) {
+    throw new ApiError(
+      "className, term, and academicYear are required together",
+      400,
+      "VALIDATION_ERROR"
+    );
+  }
+
+  const user = await User.findById(userId)
+    .select("_id role schoolId assignedClasses impersonatingSchoolId")
+    .lean();
+  if (!user) {
+    throw new ApiError("User not found", 404, "NOT_FOUND");
+  }
+
+  const { classes } = await loadTeacherScope(user, schoolId);
+  const assignedClassNames = classes.map((entry) => entry.className);
+
+  if (className) {
+    await assertTeacherScope(user, schoolId, className);
+  }
+
+  const match = {
+    schoolId,
+    status: "review",
+    deletedAt: null,
+  };
+  if (className) match.className = className;
+  if (term) match.term = term;
+  if (academicYear) match.academicYear = academicYear;
+  if (!className) match.className = { $in: assignedClassNames };
+
+  const cards = await ReportCard.find(match)
+    .populate("studentId", "studentName studentId studentClass")
+    .lean();
+
+  cards.sort((a, b) => {
+    const byClass = String(a.className || "").localeCompare(String(b.className || ""));
+    if (byClass !== 0) return byClass;
+    const nameA = (a.studentId && a.studentId.studentName) || "";
+    const nameB = (b.studentId && b.studentId.studentName) || "";
+    return String(nameA).localeCompare(String(nameB));
+  });
+
+  const queue = cards.map((card) => {
+    const student = card.studentId || {};
+    return {
+      ...card,
+      studentName: student.studentName || "",
+      studentId: student.studentId || "",
+      studentClass: student.studentClass || "",
+    };
+  });
+
+  await auditLog({
+    action: AUDIT_ACTIONS.REPORT_CARD_TEACHER_REVIEW_VIEWED,
+    entity: "ReportCard",
+    userId,
+    schoolId,
+    meta: { className, term, academicYear, returned: queue.length },
+  });
+
+  return { queue };
+};
+
+/**
+ * Approve or reject a single report card for teacher review.
+ *
+ * The teacher must be assigned to the card's class. The card must be in
+ * `review` and not already decided. Approving sets `teacherApproval.status` to
+ * `"approved"` so the card becomes publishable; rejecting sets it to
+ * `"rejected"` so it stays out of a parent's hands.
+ */
+export const teacherReviewReportCard = async (
+  schoolId,
+  userId,
+  { recordId, action, reviewNote }
+) => {
+  if (!mongoose.Types.ObjectId.isValid(recordId)) {
+    throw new ApiError("Invalid report card id", 400, "VALIDATION_ERROR");
+  }
+  if (!["approve", "reject"].includes(action)) {
+    throw new ApiError('action must be "approve" or "reject"', 400, "VALIDATION_ERROR");
+  }
+
+  const card = await ReportCard.findOne({
+    _id: recordId,
+    schoolId,
+    status: "review",
+    deletedAt: null,
+  });
+  if (!card) {
+    throw new ApiError("Report card not found", 404, "REPORT_CARD_NOT_FOUND");
+  }
+
+  const user = await User.findById(userId)
+    .select("_id role schoolId assignedClasses impersonatingSchoolId")
+    .lean();
+  if (!user) {
+    throw new ApiError("User not found", 404, "NOT_FOUND");
+  }
+
+  await assertTeacherScope(user, schoolId, card.className);
+
+  card.teacherApproval.status = action === "approve" ? "approved" : "rejected";
+  card.teacherApproval.reviewedAt = new Date();
+  card.teacherApproval.reviewedBy = userId;
+  card.teacherApproval.reviewNote = reviewNote || "";
+  card.statusChangedAt = new Date();
+  card.statusChangedBy = userId;
+
+  await card.save();
+
+  await auditLog({
+    action: AUDIT_ACTIONS.REPORT_CARD_TEACHER_REVIEW,
+    entity: "ReportCard",
+    userId,
+    schoolId,
+    entityId: card._id,
+    meta: { recordId, action, reviewNote },
+  });
+
+  return {
+    recordId: card._id,
+    action,
+    teacherApproval: {
+      status: card.teacherApproval.status,
+      reviewedAt: card.teacherApproval.reviewedAt,
+      reviewedBy: card.teacherApproval.reviewedBy,
+    },
+  };
+};
+
+/**
+ * Read a single report card in `review` for teacher preview.
+ *
+ * Read-only: does not change `teacherApproval` or `status`. The teacher must
+ * be assigned to the card's class, and the card must be in `review` (not yet
+ * published). Returns the full card with the student flattened on top so the
+ * UI can render one card without a second pass.
+ */
+export const getTeacherReviewCard = async (schoolId, userId, { recordId }) => {
+  if (!mongoose.Types.ObjectId.isValid(recordId)) {
+    throw new ApiError("Invalid report card id", 400, "VALIDATION_ERROR");
+  }
+
+  const card = await ReportCard.findOne({
+    _id: recordId,
+    schoolId,
+    status: "review",
+    deletedAt: null,
+  })
+    .populate("studentId", "studentName studentId studentClass")
+    .lean();
+  if (!card) {
+    throw new ApiError("Report card not found", 404, "REPORT_CARD_NOT_FOUND");
+  }
+
+  const user = await User.findById(userId)
+    .select("_id role schoolId assignedClasses impersonatingSchoolId")
+    .lean();
+  if (!user) {
+    throw new ApiError("User not found", 404, "NOT_FOUND");
+  }
+
+  await assertTeacherScope(user, schoolId, card.className);
+
+  const student = card.studentId || {};
+  return {
+    ...card,
+    studentName: student.studentName || "",
+    studentId: student.studentId || "",
+    studentClass: student.studentClass || "",
+  };
 };
 
 /**

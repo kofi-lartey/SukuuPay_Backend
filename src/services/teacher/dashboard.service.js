@@ -230,7 +230,12 @@ export const acceptCurrentPeriod = async (teacherId, schoolId, timetableId, day,
   const status = diffMinutes > 10 ? "late" : "present";
 
   const record = await TeacherAttendance.findOneAndUpdate(
-    { teacherId, date: today, timetableId, periodNumber },
+    {
+      schoolId: timetable.schoolId,
+      teacherId,
+      date: today,
+      className: timetable.className,
+    },
     {
       $set: {
         schoolId: timetable.schoolId,

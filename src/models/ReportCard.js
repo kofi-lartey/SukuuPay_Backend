@@ -107,6 +107,17 @@ const reportCardSchema = new mongoose.Schema(
       text: { type: String, default: "", maxlength: 500 },
       author: { type: String, default: "" },
     },
+    teacherApproval: {
+      status: {
+        type: String,
+        enum: ["pending", "approved", "rejected"],
+        default: "pending",
+        index: true,
+      },
+      reviewedAt: { type: Date, default: null },
+      reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+      reviewNote: { type: String, default: "", trim: true, maxlength: 500 },
+    },
 
     conduct: { type: String, default: "" },
     attendance: {
@@ -119,12 +130,11 @@ const reportCardSchema = new mongoose.Schema(
 
     // draft → review → published (archived is a terminal park).
     //
-    // `review` is the state between the headmaster compiling a class and
-    // deciding to publish it: the numbers are assembled and a remark is being
-    // written, but the parents still cannot see it. It exists so the review
-    // queue has something to list — a card that is neither a freshly seeded
-    // `draft` nor a live `published` one. The parent read still filters on
-    // `status: "published"`, so this is invisible outside the admin console.
+    // `review` is the state a compiled card enters while it awaits the class
+    // teacher's review: the numbers are assembled and the card sits in the
+    // teacher's review queue, but parents still cannot see it. A card only
+    // leaves `review` for `published` once `teacherApproval.status` is
+    // `"approved"`; a `"pending"` or `"rejected"` card is never publishable.
     //
     // `archived` is where a superseded or withdrawn card goes; it reads exactly
     // like an unpublished one to a parent.

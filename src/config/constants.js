@@ -290,6 +290,8 @@ export const AUDIT_ACTIONS = {
   ATTENDANCE_AUTO_MARK: "attendance.auto_mark",
   REPORT_CARD_COMPILE: "report_card.compile",
   REPORT_CARD_PUBLISH: "report_card.publish",
+  REPORT_CARD_TEACHER_REVIEW_VIEWED: "report_card.teacher_review.viewed",
+  REPORT_CARD_TEACHER_REVIEW_READ: "report_card.teacher_review.read",
   TIMETABLE_UPSERT: "timetable.upsert",
   TIMETABLE_SUBMIT: "timetable.submit",
   TIMETABLE_WITHDRAW: "timetable.withdraw",

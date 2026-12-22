@@ -26,6 +26,8 @@ import {
   publishClassReportsController,
   unpublishClassReportsController,
   getReportReviewQueueController,
+  getTeacherReviewQueueController,
+  getTeacherReviewCardController,
 } from "../controllers/admin/recordsApproval.controller.js";
 import {
   saveTimetableForClassController,
@@ -61,6 +63,8 @@ import {
   compileReportsSchema,
   setHeadRemarkSchema,
   publishReportsSchema,
+  teacherReviewQuerySchema,
+  recordIdParamSchema,
   saveTimetableSchema,
   timetableQuerySchema,
   publishTimetableSchema,
@@ -144,6 +148,24 @@ router.post("/reports/teacher-remark", requireSchoolAdmin, requireSchool, valida
 router.post("/reports/head-remark", requireSchoolAdmin, requireSchool, validate(setHeadRemarkSchema), setHeadRemarkController);
 router.post("/reports/publish", requireSchoolAdmin, requireSchool, validate(publishReportsSchema), publishClassReportsController);
 router.post("/reports/unpublish", requireSchoolAdmin, requireSchool, validate(publishReportsSchema), unpublishClassReportsController);
+
+// ── Teacher report card review (read-only preview) ──
+// Teachers can view each student's compiled report card (status: "review")
+// before it is published to parents. Read-only: no state changes.
+router.get(
+  "/reports/teacher-review",
+  requireTeacher,
+  requireSchool,
+  validate(teacherReviewQuerySchema, "query"),
+  getTeacherReviewQueueController
+);
+router.get(
+  "/reports/teacher-review/:recordId",
+  requireTeacher,
+  requireSchool,
+  validate(recordIdParamSchema, "params"),
+  getTeacherReviewCardController
+);
 
 // ── Classes ──
 // A class is a name, addressed as a URL-encoded path segment. The three

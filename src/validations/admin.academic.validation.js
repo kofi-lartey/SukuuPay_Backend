@@ -121,6 +121,18 @@ export const setHeadRemarkSchema = Joi.object({
 
 export const publishReportsSchema = compileReportsSchema;
 
+/** A report card record id addressed as a URL path segment. */
+export const recordIdParamSchema = Joi.object({
+  recordId: Joi.string().pattern(OBJECT_ID).required(),
+});
+
+/** Optional class/term/year scoping for the teacher's review queue. */
+export const teacherReviewQuerySchema = Joi.object({
+  className: Joi.string().trim().min(2).max(50).optional(),
+  term: Joi.string().valid(...ACADEMIC_TERMS).optional(),
+  academicYear: Joi.string().trim().pattern(ACADEMIC_YEAR).optional(),
+});
+
 // ── Timetables ────────────────────────────────────────────────────────────
 
 /**

@@ -289,7 +289,7 @@ export const submitLessonPlan = async (schoolId, planId, actorUserId) => {
         type: NOTIFICATION_TYPES.PLAN_SUBMITTED,
         title: "Lesson note submitted",
         message: `${classDoc.className} · ${subject.name} (Week ${plan.weekNumber}) has been submitted for review.`,
-        link: `/academics/lesson-notes/review/${plan._id}`,
+        link: `/teacher/lesson-notes/plan/${plan._id}`,
         meta: { planId: plan._id, teacherId: actorUserId, weekNumber: plan.weekNumber },
       })),
       { label: "lesson-plan.submitted" }
@@ -365,7 +365,7 @@ export const approveLessonPlan = async (schoolId, planId, adminUserId, comment) 
       type: NOTIFICATION_TYPES.PLAN_APPROVED,
       title: "Lesson note approved",
       message: `${approvedClass?.className || "Your class"} · ${approvedSubject?.name || "your subject"} (Week ${plan.weekNumber}) has been approved.`,
-      link: `/academics/lesson-notes/review/${plan._id}`,
+      link: `/teacher/lesson-notes/plan/${plan._id}`,
       meta: { planId: plan._id, reviewerId: adminUserId, comment },
     },
     { label: "lesson-plan.approved" }
@@ -411,7 +411,7 @@ export const returnLessonPlan = async (schoolId, planId, adminUserId, comment) =
       type: NOTIFICATION_TYPES.PLAN_RETURNED,
       title: "Lesson note returned",
       message: `${returnedClass?.className || "Your class"} · ${returnedSubject?.name || "your subject"} (Week ${plan.weekNumber}) was returned for changes.`,
-      link: `/academics/lesson-notes/review/${plan._id}`,
+      link: `/dashboard/academics/lesson-notes/review/${plan._id}`,
       meta: { planId: plan._id, reviewerId: adminUserId, comment },
     },
     { label: "lesson-plan.returned" }
