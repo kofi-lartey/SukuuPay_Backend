@@ -4,23 +4,27 @@ const OBJECT_ID = /^[0-9a-fA-F]{24}$/;
 
 const lesson = Joi.object({
   day: Joi.string().valid("Monday","Tuesday","Wednesday","Thursday","Friday").required(),
-  duration: Joi.string().trim().optional(),
-  strand: Joi.string().trim().optional(),
-  subStrand: Joi.string().trim().optional(),
-  contentStandard: Joi.string().trim().optional(),
-  indicator: Joi.string().trim().optional(),
-  lessonNo: Joi.string().trim().optional(),
-  performanceIndicator: Joi.string().trim().optional(),
-  coreCompetencies: Joi.string().trim().optional(),
-  references: Joi.string().trim().optional(),
-  keywords: Joi.string().trim().optional(),
-  phase1Html: Joi.string().optional(),
-  phase2Html: Joi.string().optional(),
-  phase3Html: Joi.string().optional(),
-  phase1Resources: Joi.string().optional(),
-  phase2Resources: Joi.string().optional(),
-  phase3Resources: Joi.string().optional(),
-  boardJson: Joi.alternatives().try(Joi.array(), Joi.string()).allow(null).optional(),
+  // Optional free-text fields: the editor emits "" for an unfilled lesson slot,
+  // and Joi.string() rejects "" by default even with .optional() (which only
+  // permits undefined/null). .allow('') keeps those drafts valid so an empty
+  // week can be autosaved without first filling every lesson in.
+  duration: Joi.string().trim().allow('').optional(),
+  strand: Joi.string().trim().allow('').optional(),
+  subStrand: Joi.string().trim().allow('').optional(),
+  contentStandard: Joi.string().trim().allow('').optional(),
+  indicator: Joi.string().trim().allow('').optional(),
+  lessonNo: Joi.string().trim().allow('').optional(),
+  performanceIndicator: Joi.string().trim().allow('').optional(),
+  coreCompetencies: Joi.string().trim().allow('').optional(),
+  references: Joi.string().trim().allow('').optional(),
+  keywords: Joi.string().trim().allow('').optional(),
+  phase1Html: Joi.string().allow('').optional(),
+  phase2Html: Joi.string().allow('').optional(),
+  phase3Html: Joi.string().allow('').optional(),
+  phase1Resources: Joi.string().allow('').optional(),
+  phase2Resources: Joi.string().allow('').optional(),
+  phase3Resources: Joi.string().allow('').optional(),
+  boardJson: Joi.alternatives().try(Joi.array(), Joi.string()).allow(null, '').optional(),
 });
 
 /**
