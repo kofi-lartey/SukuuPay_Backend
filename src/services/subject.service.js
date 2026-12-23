@@ -17,30 +17,27 @@ export const listSubjects = async (schoolId) => {
   return Subject.find({ schoolId, deletedAt: null }).sort({ name: 1 });
 };
 
-/** Ensure a teacher's assigned subjects have catalogue IDs for lesson plans. */
+/** List subjects a teacher may use in lesson plans.
+ *
+ * Access rule: a teacher with no specific subjects assigned (a Class Teacher,
+ * i.e. every assignedClasses entry has an empty `subject`) gets the entire
+ * school subject catalogue. A Subject Teacher gets only the subjects they are
+ * assigned to.
+ *
+ * `assignedNames` is empty for a Class Teacher → return all live subjects.
+ * Otherwise → return only the subjects whose names appear in `assignedNames`.
+ */
 export const listSubjectsForTeacher = async (schoolId, assignments = []) => {
   const assignedNames = assignedSubjectNames(assignments);
   const subjects = await listSubjects(schoolId);
-  const knownNames = new Set(subjects.map((subject) => subject.name.trim().toLocaleLowerCase()));
 
-  for (const name of assignedNames) {
-    if (knownNames.has(name.toLocaleLowerCase())) continue;
-
-    try {
-      await new Subject({ schoolId, name, isCustom: false }).save();
-    } catch (error) {
-      if (error.code !== 11000) throw error;
-      const concurrentlyCreated = await Subject.findOne({
-        schoolId,
-        name,
-        deletedAt: null,
-      }).lean();
-      if (!concurrentlyCreated) throw error;
-    }
-    knownNames.add(name.toLocaleLowerCase());
+  if (assignedNames.length === 0) {
+    // Class Teacher: no specific subjects → entire subject list.
+    return subjects;
   }
 
-  return listSubjects(schoolId);
+  const allowed = new Set(assignedNames.map((name) => name.toLocaleLowerCase()));
+  return subjects.filter((subject) => allowed.has(subject.name.trim().toLocaleLowerCase()));
 };
 
 /** Create a subject for a school. Names are unique per school among live rows. */

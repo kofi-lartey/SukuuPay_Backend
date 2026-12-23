@@ -157,34 +157,21 @@ export const createOrUpdateLessonPlan = async (
   const subject = await Subject.findById(subjectId);
   if (!subject) throw new ApiError("Subject not found", 404, "NOT_FOUND");
 
-  let classDoc = await Class.findOne({ className, schoolId });
-  if (!classDoc) {
-    classDoc = await Class.create({
-      className,
-      schoolId,
-      classTeacherId: actorUserId,
-      subjectTeachers: [{ subject: subject.name, teacherId: actorUserId }],
-    });
-  } else {
-    if (!classDoc.classTeacherId) {
-      classDoc.classTeacherId = actorUserId;
-    }
-    const alreadySubjectTeacher = classDoc.subjectTeachers.some(
-      (st) => st.teacherId.equals(actorUserId) && st.subject === subject.name
-    );
-    if (!alreadySubjectTeacher) {
-      classDoc.subjectTeachers.push({ subject: subject.name, teacherId: actorUserId });
-    }
-    await classDoc.save();
-  }
-  const classId = classDoc._id;
+  const classDoc = await Class.findOne({ className, schoolId });
+  if (!classDoc) throw new ApiError("Class not found", 404, "NOT_FOUND");
+
+  // Enforce scope BEFORE any mutation. A Class Teacher (no specific subjects
+  // assigned) may use any subject in the class; a Subject Teacher may use only
+  // their assigned subject. No auto-add/auto-create side effects here.
   assertPlanScope(
-    { classId, subjectId },
+    { classId: classDoc._id, subjectId },
     classDoc,
     actorUserId,
     actorRole,
     subject.name
   );
+
+  const classId = classDoc._id;
 
   const plan = await LessonPlan.findOne({
     schoolId,
