@@ -1,4 +1,5 @@
 import { CommunityPost } from "../models/CommunityPost.js";
+import { Club } from "../models/Club.js";
 import { CommunityReaction } from "../models/CommunityReaction.js";
 import { CommunityComment } from "../models/CommunityComment.js";
 import { consumeRateLimit } from "../utils/rateLimiter.js";
@@ -282,6 +283,24 @@ export const CLUB_CHAT_TITLE = "Club Chat";
  * should never fail because someone else opened it a moment earlier.
  */
 export const ensureClubChat = async (clubId, user) => {
+  /*
+   * Only verified club members may open (or create) the club chat thread.
+   * `memberIds` mixes User and Student ObjectIds, so compare the caller's id
+   * directly — the same comparison toggleClubMembership uses.
+   */
+  const club = await Club.findById(clubId).lean();
+  if (!club || club.isDeleted) {
+    throw new ApiError("Club not found", 404, "CLUB_NOT_FOUND");
+  }
+  const isMember = (club.memberIds || []).some((id) => id.toString() === String(user?._id));
+  if (!isMember) {
+    throw new ApiError(
+      "You must join this club before opening its chat",
+      403,
+      "CLUB_MEMBERSHIP_REQUIRED"
+    );
+  }
+
   const existing = await CommunityPost.findOne({
     clubId,
     postType: "discussion",

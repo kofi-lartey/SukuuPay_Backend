@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { CommunityPost } from "../models/CommunityPost.js";
+import { Club } from "../models/Club.js";
 import { Student } from "../models/studentModel.js";
 import { User } from "../models/userModel.js";
 import { CommunityComment } from "../models/CommunityComment.js";
@@ -81,6 +82,29 @@ export const createComment = async (payload, user) => {
    */
   if (String(post.schoolId) !== String(schoolId)) {
     throw new ApiError("You do not have access to that post", 403, "SCHOOL_ACCESS_DENIED");
+  }
+
+  /*
+   * Club chat messages are restricted to verified club members. A post that
+   * belongs to a club (post.clubId set) is a club thread: only principals listed
+   * in club.memberIds may post to it. `memberIds` mixes User and Student
+   * ObjectIds (the Club schema refs "User" but students live in the Student
+   * collection), so compare the caller's id directly against every stored id —
+   * the same comparison toggleClubMembership uses. Non-members cannot send.
+   */
+  if (post.clubId) {
+    const club = await Club.findById(post.clubId).lean();
+    if (!club || club.isDeleted) {
+      throw new ApiError("Club not found", 404, "CLUB_NOT_FOUND");
+    }
+    const isMember = (club.memberIds || []).some((id) => id.toString() === authorId.toString());
+    if (!isMember) {
+      throw new ApiError(
+        "You must join this club before sending messages",
+        403,
+        "CLUB_MEMBERSHIP_REQUIRED"
+      );
+    }
   }
 
   // If replying to a comment, verify it belongs to the same post
@@ -280,6 +304,26 @@ export const fetchComments = async (
   const post = await CommunityPost.findById(postId);
   if (!post || post.isDeleted) {
     throw new ApiError("Post not found", 404);
+  }
+
+  /*
+   * Club chat transcripts are restricted to verified club members. The same
+   * direct-id comparison used in createComment applies here: memberIds mixes
+   * User and Student ObjectIds, so compare the caller's id directly.
+   */
+  if (post.clubId && user?._id) {
+    const club = await Club.findById(post.clubId).lean();
+    if (!club || club.isDeleted) {
+      throw new ApiError("Club not found", 404, "CLUB_NOT_FOUND");
+    }
+    const isMember = (club.memberIds || []).some((id) => id.toString() === String(user._id));
+    if (!isMember) {
+      throw new ApiError(
+        "You must join this club before viewing its messages",
+        403,
+        "CLUB_MEMBERSHIP_REQUIRED"
+      );
+    }
   }
 
   const query = {
