@@ -24,6 +24,9 @@ const lesson = Joi.object({
   phase1Resources: Joi.string().allow('').optional(),
   phase2Resources: Joi.string().allow('').optional(),
   phase3Resources: Joi.string().allow('').optional(),
+  phase1ResourcesHtml: Joi.string().allow('').optional(),
+  phase2ResourcesHtml: Joi.string().allow('').optional(),
+  phase3ResourcesHtml: Joi.string().allow('').optional(),
   boardJson: Joi.alternatives().try(Joi.array(), Joi.string()).allow(null, '').optional(),
 });
 

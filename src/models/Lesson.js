@@ -30,6 +30,9 @@ const lessonSchema = new mongoose.Schema(
     phase1Resources: { type: String, default: "", trim: true },
     phase2Resources: { type: String, default: "", trim: true },
     phase3Resources: { type: String, default: "", trim: true },
+    phase1ResourcesHtml: { type: String, default: "", trim: true },
+    phase2ResourcesHtml: { type: String, default: "", trim: true },
+    phase3ResourcesHtml: { type: String, default: "", trim: true },
     boardJson: { type: mongoose.Schema.Types.Mixed, default: [] },
   },
   { timestamps: true }
