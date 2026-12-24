@@ -555,9 +555,9 @@ export const exportLessonPlanPdf = async (schoolId, planId) => {
 
       // Phase table
       const phases = [
-        ["Phase 1: Starter (10 mins)", lesson.phase1Html, lesson.phase1Resources],
-        ["Phase 2: New Learning (40 mins)", lesson.phase2Html, lesson.phase2Resources],
-        ["Phase 3: Reflection (10 mins)", lesson.phase3Html, lesson.phase3Resources],
+        [`Phase 1: Starter (${lesson.phase1HtmlDuration || '10 mins'})`, lesson.phase1Html, lesson.phase1Resources],
+        [`Phase 2: New Learning (${lesson.phase2HtmlDuration || '40 mins'})`, lesson.phase2Html, lesson.phase2Resources],
+        [`Phase 3: Reflection (${lesson.phase3HtmlDuration || '10 mins'})`, lesson.phase3Html, lesson.phase3Resources],
       ];
 
       const tableTop = doc.y;
