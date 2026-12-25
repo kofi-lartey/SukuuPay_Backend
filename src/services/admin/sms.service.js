@@ -300,6 +300,55 @@ export const recordSmsCreditTopUp = async ({ amount, provider, schoolIds, note, 
 };
 
 /**
+ * `POST /admin/sms/credits/reset` — zero a school's SMS balance.
+ *
+ * This is the reconciliation control for the ledger-vs-gateway split. The
+ * platform's ledger (`school.sms.balance`) and the gateway's own bundle
+ * balance (Moolre) are two independent accounts of the same credit, and they
+ * can drift: the gateway says the bundle is gone while the ledger still
+ * shows a positive balance, so every send returns
+ * `SMS Bundle Balance Insufficient` while the school's credit page shows a
+ * healthy number.
+ *
+ * Zeroing the ledger stops the system promising sends it cannot fulfil until
+ * the two are reconciled. It is deliberately a separate endpoint from
+ * `recordSmsCreditTopUp` and not folded into it: a top-up *adds* credit, a
+ * reset *removes* it, and the two must never be one operation.
+ *
+ * Audited with the note required by the schema, so the audit trail records why
+ * the balance was zeroed — an unexplained zero is indistinguishable from a bug.
+ */
+export const resetSmsBalance = async ({ schoolIds }, actor) => {
+  const ids = toObjectIdList(schoolIds, 'school ID');
+
+  const schools = await School.find({ _id: { $in: ids }, deletedAt: null })
+    .select('_id name')
+    .lean();
+  if (schools.length !== ids.length) {
+    const found = new Set(schools.map((school) => String(school._id)));
+    const missing = ids.filter((id) => !found.has(String(id)));
+    throw new ApiError(
+      `${missing.length} of the selected schools do not exist or are deleted`,
+      404,
+      'SCHOOL_NOT_FOUND'
+    );
+  }
+
+  // `findOneAndUpdate` with an explicit `$set`, not `$inc`: a reset is an
+  // absolute value, and a concurrent top-up must not be double-counted into a
+  // non-zero balance after this ran. One atomic update per school is the whole
+  // point of using a single write rather than a read-then-set.
+  for (const id of ids) {
+    await School.updateOne({ _id: id, deletedAt: null }, { $set: { 'sms.balance': 0 } });
+  }
+
+  return {
+    resetSchools: schools.length,
+    allocations: schools.map((school) => ({ schoolId: school._id, schoolName: school.name, balance: 0 })),
+  };
+};
+
+/**
  * `GET /admin/sms/logs` — delivery history across every school.
  *
  * **The message body is redacted server-side, and the client is not trusted to do

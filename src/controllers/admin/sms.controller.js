@@ -3,6 +3,7 @@ import {
   getSmsOverview,
   getSmsCredits,
   recordSmsCreditTopUp,
+  resetSmsBalance,
   listSmsLogs,
   broadcastToSchoolAdmins,
 } from '../../services/admin/sms.service.js';
@@ -108,6 +109,48 @@ export const recordSmsCreditTopUpController = async (req, res) => {
   }
 };
 
+/**
+ * `POST /admin/sms/credits/reset`
+ *
+ * Audited because it *removes* value, which a top-up never does: a school's
+ * SMS balance is something they reconcile against an invoice, so zeroing it is
+ * a stronger claim than adding credit. The `meta` records the note the operator
+ * supplied (required by the schema) so the audit trail says why the balance
+ * was zeroed — an unexplained zero is indistinguishable from a bug.
+ */
+export const resetSmsBalanceController = async (req, res) => {
+  try {
+    const result = await resetSmsBalance(req.body, req.user);
+
+    await auditLog(req, {
+      action: AUDIT_ACTIONS.ADMIN_SMS_BALANCE_RESET,
+      entity: 'SmsCreditTopUp',
+      entityId: null,
+      meta: {
+        schoolIds: (req.body?.schoolIds || []).map(String),
+        note: req.body?.note || '',
+        ...(req.impersonation
+          ? {
+              impersonatedBy: String(req.impersonation.superAdminId),
+              impersonationSessionId: String(req.impersonation.sessionId),
+            }
+          : {}),
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `SMS balance reset to 0 for ${result.resetSchools} school${result.resetSchools === 1 ? '' : 's'}.`,
+      data: result,
+    });
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      success: false,
+      message: resolveErrorMessage(error),
+    });
+  }
+};
+
 /** `GET /admin/sms/logs` — delivery history across every school. */
 export const listSmsLogsController = async (req, res) => {
   try {
@@ -191,6 +234,7 @@ export default {
   getSmsOverviewController,
   getSmsCreditsController,
   recordSmsCreditTopUpController,
+  resetSmsBalanceController,
   listSmsLogsController,
   broadcastToSchoolAdminsController,
 };

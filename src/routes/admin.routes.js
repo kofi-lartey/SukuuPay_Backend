@@ -142,6 +142,7 @@ import {
   getSmsOverviewController,
   getSmsCreditsController,
   recordSmsCreditTopUpController,
+  resetSmsBalanceController,
   listSmsLogsController,
   broadcastToSchoolAdminsController,
 } from '../controllers/admin/sms.controller.js';
@@ -240,6 +241,7 @@ import {
 import {
   listSmsLogsQuerySchema,
   recordSmsCreditTopUpSchema,
+  resetSmsBalanceSchema,
   broadcastToSchoolAdminsSchema,
 } from '../validations/admin.sms.validation.js';
 import {
@@ -915,6 +917,12 @@ adminRoute.post(
   limits.write,
   validate(recordSmsCreditTopUpSchema),
   recordSmsCreditTopUpController
+);
+adminRoute.post(
+  '/sms/credits/reset',
+  limits.write,
+  validate(resetSmsBalanceSchema),
+  resetSmsBalanceController
 );
 adminRoute.get('/sms/logs', validate(listSmsLogsQuerySchema, 'query'), listSmsLogsController);
 

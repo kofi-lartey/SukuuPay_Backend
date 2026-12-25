@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { School } from "../models/schoolModel.js";
 import { User } from "../models/userModel.js";
 import { Payment } from "../models/paymentModel.js";
+import { PlatformSmsPoolEntry } from "../models/PlatformSmsPoolEntry.js";
 import { AuditLog } from "../models/AuditLog.js";
 import {
   PlatformSettings,
@@ -783,6 +784,38 @@ export const unsuspendSchoolPlatform = async (schoolId, requester) => {
 };
 
 // ──────────────────── Dashboard KPIs ────────────────────
+/**
+ * The platform SMS pool totals, summed from the append-only `PlatformSmsPoolEntry`
+ * ledger.
+ *
+ * `availableUnits` is what the platform still owes nobody and can allocate; the
+ * school-held figure (`school.sms.balance`) is what the ledger says it has already
+ * handed out. Together they are the total SMS in play — which is what the Overview's
+ * SMS card must show, because showing only the held half hides the units still sitting
+ * in the platform pool awaiting allocation.
+ */
+const getPoolTotals = async () => {
+  const [row] = await PlatformSmsPoolEntry.aggregate([
+    {
+      $group: {
+        _id: null,
+        totalToppedUp: {
+          $sum: { $cond: [{ $in: ["$direction", ["topup", "reversal"]] }, "$units", 0] },
+        },
+        totalAllocated: {
+          $sum: { $cond: [{ $eq: ["$direction", "allocation"] }, "$units", 0] },
+        },
+      },
+    },
+  ]);
+
+  return {
+    totalToppedUp: row?.totalToppedUp || 0,
+    totalAllocated: row?.totalAllocated || 0,
+    availableUnits: (row?.totalToppedUp || 0) - (row?.totalAllocated || 0),
+  };
+};
+
 export const getDashboardKpis = async () => {
   const now = new Date();
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -797,6 +830,7 @@ export const getDashboardKpis = async () => {
     platformMarkup,
     pendingPayouts,
     smsBalance,
+    poolTotals,
     recentSchools,
   ] = await Promise.all([
     School.aggregate([
@@ -930,6 +964,7 @@ export const getDashboardKpis = async () => {
         },
       },
     ]),
+    getPoolTotals(),
     School.find({ deletedAt: null })
       .sort({ createdAt: -1 })
       .limit(5)
@@ -962,7 +997,18 @@ export const getDashboardKpis = async () => {
       pendingPayouts: pendingPayouts[0]?.amount || 0,
     },
     sms: {
+      // School-held units only (sum of `school.sms.balance`). Kept as `totalBalance`
+      // for any caller that reads that key.
       totalBalance: smsBalance[0]?.total || 0,
+      // The platform's unallocated pool (from the append-only `PlatformSmsPoolEntry`
+      // ledger): bought but not yet handed to a school. This is what makes the Overview's
+      // SMS card reconcile with the pool ledger instead of hiding units still awaiting
+      // allocation.
+      poolAvailableUnits: poolTotals.availableUnits,
+      poolTotalToppedUp: poolTotals.totalToppedUp,
+      poolTotalAllocated: poolTotals.totalAllocated,
+      // Total SMS in play = still-available pool + held by schools.
+      totalInPlay: (poolTotals.availableUnits || 0) + (smsBalance[0]?.total || 0),
     },
     recentSchools,
   };

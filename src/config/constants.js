@@ -134,6 +134,7 @@ export const AUDIT_ACTIONS = {
   ADMIN_ANNOUNCEMENT_DELETE: "admin.announcement_delete",
   ADMIN_SMS_BROADCAST: "admin.sms_broadcast",
   ADMIN_SMS_CREDIT_TOPUP: "admin.sms_credit_topup",
+  ADMIN_SMS_BALANCE_RESET: "admin.sms_balance_reset",
   ADMIN_MAINTENANCE_MODE: "admin.maintenance_mode",
   ADMIN_EXPORT: "admin.export",
   HEALTH_CHECK: "health.check",

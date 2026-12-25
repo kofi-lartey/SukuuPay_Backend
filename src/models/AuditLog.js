@@ -130,6 +130,7 @@ const AUDIT_ACTIONS = [
   "admin.announcement_delete",
   "admin.sms_broadcast",
   "admin.sms_credit_topup",
+  "admin.sms_balance_reset",
   "admin.maintenance_mode",
   "admin.export",
   // Written by `jobs/healthCheck.job.js`, not by a request. It is here because a

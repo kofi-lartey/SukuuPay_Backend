@@ -7,6 +7,7 @@ import { Notification } from "../models/Notification.js";
 import ApiError from "../utils/ApiError.js";
 import auditService from "../utils/auditService.js";
 import { requestToPay } from "../utils/mtnApi.js";
+import { getProviderSmsBalances } from "../utils/moolreSmsApi.js";
 import { getCachedPlatformSettings } from "./platformSettings.service.js";
 import { NOTIFICATION_TYPES, AUDIT_ACTIONS } from "../config/constants.js";
 import { notifyManyBestEffort } from "./notification.service.js";
@@ -56,6 +57,61 @@ export const getPoolTotals = async () => {
   };
 };
 
+/**
+ * The pool's sellable availability, reconciling the append-only ledger against the
+ * provider's own bundle balance.
+ *
+ * The ledger records what the platform believes it bought and allocated. The gateway
+ * states what it can actually send. When those disagree — a top-up recorded but never
+ * credited to the account, or units spent outside the ledger — the ledger figure is
+ * not sellable and must not be offered to a school as if it were.
+ *
+ * The provider balance wins when it is readable and the provider is the configured
+ * one, because it is the number that governs whether a send goes out. The ledger
+ * figure is still returned (and surfaced as `ledgerAvailableUnits`) so the drift is
+ * visible and auditable instead of silently becoming "zero". When the provider
+ * balance cannot be read (Arkesel has no endpoint here; Moolre unreachable), the
+ * ledger figure stands but is labelled inferred, so nobody mistakes it for a gateway
+ * confirmation.
+ *
+ * @returns {Promise<{
+ *   availableUnits: number,        // authoritative sellable figure used for quoting/approval
+ *   ledgerAvailableUnits: number,  // what the local ledger says
+ *   reconciled: boolean,           // provider balance read and equal to ledger
+ *   providerRead: boolean,         // a provider balance could be fetched at all
+ *   providerBalances: object,      // per-provider detail
+ * }>}
+ */
+export const resolvePoolAvailability = async () => {
+  const ledger = await getPoolTotals();
+  const providerBalances = await getProviderSmsBalances();
+
+  const configuredProvider = (await getCachedPlatformSettings())?.sms?.provider || "arke";
+  const moolreBalance = providerBalances?.moolre?.balance;
+  const providerRead =
+    moolreBalance !== null && moolreBalance !== undefined;
+
+  // Moolre is the primary configured gateway in this deployment, and it reports its
+  // balance outright. When it reads, it is the authority. Arkesel has no balance
+  // endpoint here, so for it we fall back to the ledger (labelled inferred below).
+  const providerAuthoritative =
+    configuredProvider === "moolre" && providerRead && moolreBalance !== null;
+
+  const availableUnits = providerAuthoritative
+    ? Number(moolreBalance)
+    : ledger.availableUnits;
+
+  return {
+    availableUnits,
+    ledgerAvailableUnits: ledger.availableUnits,
+    totalToppedUp: ledger.totalToppedUp,
+    totalAllocated: ledger.totalAllocated,
+    reconciled: providerRead && Number(moolreBalance) === ledger.availableUnits,
+    providerRead,
+    providerBalances,
+  };
+};
+
 /** The unit price, from platform settings, defaulted rather than thrown on. */
 const currentUnitPricePes = async () => {
   const settings = await getCachedPlatformSettings();
@@ -74,22 +130,27 @@ const currentUnitPricePes = async () => {
  * is short before it pays, not after.
  */
 export const quoteSmsRequest = async ({ units }) => {
+  const availability = await resolvePoolAvailability();
   const unitPricePes = await currentUnitPricePes();
-  const pool = await getPoolTotals();
 
   return {
     units,
     unitPricePes,
     totalPes: units * unitPricePes,
-    poolAvailable: pool.availableUnits,
-    // `false` for three different reasons â€” too many units, more than the pool, or a
-    // zero rate â€” so the school is told *which* rather than being met with silence.
+    // The ledger figure, for transparency.
+    poolAvailable: availability.ledgerAvailableUnits,
+    // The authoritative remaining the school should decide an amount against: the
+    // provider balance when readable, else the ledger. When the gateway reads 0 but
+    // the ledger says 4,500 this is 0, and a purchase above it is refused rather than
+    // promised against units the gateway cannot send.
+    providerAvailableUnits: availability.availableUnits,
     canRequest:
-      units > 0 && units <= pool.availableUnits && unitPricePes > 0,
+      units > 0 && units <= availability.availableUnits && unitPricePes > 0,
+    reconciled: availability.reconciled,
     reason:
       unitPricePes <= 0
         ? "SMS credit is not currently on sale. Please contact support."
-        : units > pool.availableUnits
+        : units > availability.availableUnits
           ? "Only part of that is available. Please reduce the quantity."
           : null,
   };
@@ -151,10 +212,10 @@ export const createSmsRequest = async (data, user) => {
     throw new ApiError("SMS credit is not currently on sale", 503, "SMS_PRICING_UNAVAILABLE");
   }
 
-  const pool = await getPoolTotals();
-  if (units > pool.availableUnits) {
+  const availability = await resolvePoolAvailability();
+  if (units > availability.availableUnits) {
     throw new ApiError(
-      `Only ${pool.availableUnits} SMS units are available right now.`,
+      `Only ${availability.availableUnits} SMS units are available right now.`,
       409,
       "SMS_POOL_EXHAUSTED"
     );
@@ -415,10 +476,10 @@ export const approveSmsRequest = async (requestId, admin) => {
   }
 
   // â”€â”€ 1. Claim the allocation â”€â”€
-  const pool = await getPoolTotals();
-  if (request.units > pool.availableUnits) {
+  const availability = await resolvePoolAvailability();
+  if (request.units > availability.availableUnits) {
     throw new ApiError(
-      `Only ${pool.availableUnits} units are left in the pool. This request needs ${request.units}.`,
+      `Only ${availability.availableUnits} units are left in the pool. This request needs ${request.units}.`,
       409,
       "SMS_POOL_EXHAUSTED"
     );
@@ -631,8 +692,8 @@ export const listAllRequests = async ({ status, page, perPage }) => {
 
 /** The console's pool view: balance, thresholds and recent entries. */
 export const getPlatformSmsPool = async () => {
-  const [totals, settings, entries, heldBySchools] = await Promise.all([
-    getPoolTotals(),
+  const [availability, settings, entries, heldBySchools] = await Promise.all([
+    resolvePoolAvailability(),
     getCachedPlatformSettings(),
     PlatformSmsPoolEntry.find()
       .sort({ createdAt: -1 })
@@ -650,19 +711,32 @@ export const getPlatformSmsPool = async () => {
   const threshold = Number(settings?.sms?.poolLowThreshold) || 0;
 
   return {
-    availableUnits: totals.availableUnits,
-    totalToppedUp: totals.totalToppedUp,
-    totalAllocated: totals.totalAllocated,
+    // The authoritative sellable figure: the provider balance when it is readable,
+    // else the ledger. When the gateway reads 0 but the ledger says 4,500 (a top-up
+    // recorded but never credited, or spent outside the ledger), this is 0 — never the
+    // stale ledger number — so the console cannot offer units the gateway cannot send.
+    availableUnits: availability.availableUnits,
+    // The ledger's own figure, surfaced beside the authoritative one so a drift is
+    // visible and auditable instead of the console quietly disagreeing with the gateway.
+    ledgerAvailableUnits: availability.ledgerAvailableUnits,
+    reconciled: availability.reconciled,
+    providerRead: availability.providerRead,
+    totalToppedUp: availability.totalToppedUp,
+    totalAllocated: availability.totalAllocated,
     // The figure the console was missing before this feature: the units bought on
     // Arkesel that have not been allocated to a school.
     heldBySchools: heldBySchools?.[0]?.total || 0,
     unitPricePes,
     poolLowThreshold: threshold,
-    // `availableUnits` can legitimately be negative if a pool entry was written by
-    // hand with a bad figure, and a low stock warning that can say "-5 units" is worse
-    // than none.
-    isLow: totals.availableUnits <= threshold,
+    // A low-stock warning on a negative figure is worse than none.
+    isLow: availability.availableUnits <= threshold,
     entries,
+    // The provider bundle balances the platform actually owns, fetched live from
+    // Moolre's VAS status endpoint. Moolre states its balance outright; Arkesel has no
+    // balance endpoint here, so it is inferred from the ledger and labelled as such.
+    providerBalances: availability.providerBalances,
+    // The real remaining bundle, identical to the authoritative availableUnits.
+    liveAvailableUnits: availability.availableUnits,
   };
 };
 

@@ -19,6 +19,7 @@ import { cloudinary } from "../../utils/cloudinary.js";
 import { getArkeselConfigStatus, isArkeselSendConfigured } from "../../utils/arkeselApi.js";
 import { availableSmsProviders } from "../../utils/smsService.js";
 import { isMoolreConfigured } from "../../utils/moolreClient.js";
+import { getMoolreSmsReadiness, isMoolreSmsConfigured } from "../../utils/moolreSmsApi.js";
 import keepAliveJob from "../../utils/cron.js";
 import installmentReminderJob from "../../jobs/installmentReminder.job.js";
 import healthCheckJob from "../../jobs/healthCheck.job.js";
@@ -496,15 +497,18 @@ const checkSms = async () => {
     sendProvidersAvailable: availableSmsProviders(),
   };
 
-  const configured = isArkeselSendConfigured();
+  const configured = provider === 'moolre'
+  ? isMoolreSmsConfigured()
+  : isArkeselSendConfigured();
 
   if (!configured) {
     return {
       ...base,
       status: "degraded",
       configured: false,
-      detail: "Arkesel is not configured — every outbound SMS will fail",
+      detail: `${provider} is not configured — every outbound SMS will fail`,
       arkesel: getArkeselConfigStatus(),
+      moolre: provider === 'moolre' ? { configured: false } : undefined,
     };
   }
 
@@ -518,6 +522,59 @@ const checkSms = async () => {
       detail:
         "Arkesel is configured but no school holds SMS credit. Payments still process; reminders and receipts will not be sent.",
       arkesel: getArkeselConfigStatus(),
+    };
+  }
+
+  // Moolre exposes a real balance endpoint (`/open/sms/status` type 2, read by
+  // `getMoolreSmsBalance`/`getMoolreSmsReadiness`), so unlike Arkesel — which has
+  // no balance endpoint and can only be inferred from a send — the platform can
+  // confirm the gateway's own figure and reconcile it against the local ledger.
+  // Fetch it and let the provider's number win the status call: if the Moolre
+  // bundle is empty, every send fails with "Bundle Balance Insufficient" even
+  // though the ledger still shows credit, and the health screen must say so.
+  if (provider === 'moolre') {
+    let realBalance = null;
+    let readiness = null;
+    try {
+      readiness = await getMoolreSmsReadiness();
+      realBalance = readiness.balance;
+    } catch {
+      realBalance = null;
+    }
+
+    const providerConfirmed = realBalance !== null;
+    const moolre = {
+      configured: true,
+      balance: realBalance,
+      balanceSource: providerConfirmed ? 'moolre_vas_status' : 'unconfirmed',
+      senderId: readiness?.senderId ?? null,
+      senderApproved: readiness?.senderApproved ?? null,
+      reasons: readiness?.reasons ?? [],
+    };
+
+    if (!readiness?.ready || (providerConfirmed && Number(realBalance) <= 0)) {
+      return {
+        ...base,
+        status: "degraded",
+        configured: true,
+        // Prefer the gateway's figure in the message: it is the number that
+        // actually governs whether a send goes out.
+        detail:
+          'Moolre SMS has no bundle left. Payments still process; reminders and receipts will not be sent.',
+        arkesel: getArkeselConfigStatus(),
+        moolre,
+      };
+    }
+
+    return {
+      ...base,
+      status: "ok",
+      configured: true,
+      detail: providerConfirmed
+        ? `Moolre SMS bundle confirmed at ${Number(realBalance).toLocaleString('en-GH')} messages`
+        : `${schoolsWithCredit} of ${base.totalSchools} schools hold SMS credit`,
+      arkesel: getArkeselConfigStatus(),
+      moolre,
     };
   }
 

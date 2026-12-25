@@ -986,7 +986,15 @@ export const sendSms = async (studentId, data, user, { idempotencyKey } = {}) =>
     // as a message anyway so the history shows the attempt and the reason.
     if (units > 0) await refundCredits(schoolId, units);
 
-    throw new ApiError(outcome.reason, outcome.code === 'SMS_GATEWAY_NOT_CONFIGURED' ? 503 : 502, outcome.code, {
+    // Surface a clear, actionable reason. Moolre's own string ("SMS Bundle
+    // Balance Insufficient, Please login on app.moolre.com…") is the useful
+    // payload here; prefix it so a bursar reading the toast knows the send
+    // failed and why, rather than a raw gateway string.
+    const reason = /balance\s+insufficient/i.test(outcome.reason || '')
+      ? 'Failed to send: SMS Bundle Balance Insufficient'
+      : outcome.reason;
+
+    throw new ApiError(reason, outcome.code === 'SMS_GATEWAY_NOT_CONFIGURED' ? 503 : 502, outcome.code, {
       messageId: message._id,
       failureCode: outcome.code,
     });

@@ -59,6 +59,25 @@ const recordSmsCreditTopUpSchema = Joi.object({
 }).min(1);
 
 /**
+ * `POST /admin/sms/credits/reset`
+ *
+ * Zeroes a school's SMS balance. This is the reconciliation tool for the case
+ * where the ledger says a school holds credit but the gateway (Moolre) has no
+ * bundle left to send on, so the two disagree. Setting the balance to zero
+ * stops the system promising sends it cannot fulfil until the ledger and the
+ * gateway are reconciled.
+ *
+ * `schoolIds` is required and non-empty — a reset is per school, never a blanket
+ * wipe of the whole platform, and never allowed on a deleted school. `note` is
+ * required so the audit trail records *why* the balance was zeroed; an unexplained
+ * zero is indistinguishable from a bug in a future reconciliation run.
+ */
+const resetSmsBalanceSchema = Joi.object({
+  schoolIds: Joi.array().items(objectId).min(1).max(500).required(),
+  note: Joi.string().trim().min(1).max(300).required(),
+}).unknown(false);
+
+/**
  * `POST /admin/sms/broadcast`
  *
  * **The 320-character ceiling is two SMS segments, and that is a cost decision
@@ -95,11 +114,13 @@ const broadcastToSchoolAdminsSchema = Joi.object({
 export {
   listSmsLogsQuerySchema,
   recordSmsCreditTopUpSchema,
+  resetSmsBalanceSchema,
   broadcastToSchoolAdminsSchema,
 };
 
 export default {
   listSmsLogsQuerySchema,
   recordSmsCreditTopUpSchema,
+  resetSmsBalanceSchema,
   broadcastToSchoolAdminsSchema,
 };

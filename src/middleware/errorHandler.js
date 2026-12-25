@@ -28,6 +28,16 @@ export const resolveErrorMessage = (error, fallback = "Something went wrong. Ple
   const isClientError = status >= 400 && status < 500;
 
   if (isClientError) return error.message;
+
+  // Surface SMS gateway business errors (insufficient balance, invalid sender
+  // ID, etc.). These are 5xx from the gateway but are actionable by the user
+  // — they must see *why* the send failed so they can top up or fix the
+  // sender — so the raw message is returned instead of the generic fallback.
+  const code = error?.code || error?.meta?.failureCode;
+  if (code === 'SMS_GATEWAY_ERROR' || code === 'SMS_GATEWAY_NOT_CONFIGURED') {
+    return error.message;
+  }
+
   console.error("Unhandled error:", error);
   return fallback;
 };

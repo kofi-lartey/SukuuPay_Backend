@@ -508,6 +508,63 @@ export const getMoolreSmsBalance = async () => {
   return { balance: data?.balance ?? data?.credits ?? 0 };
 };
 
+/**
+ * The provider bundle balances the platform actually owns, for the Super Admin
+ * dashboard and the school's purchase quote.
+ *
+ * The two gateways do not report identically, and that asymmetry is the reason
+ * this returns a per-provider shape rather than one number:
+ *
+ *   - Moolre exposes a live VAS balance (`/open/sms/status` type 2), so its
+ *     "bundle left" is a figure the API states outright.
+ *   - Arkesel has no balance endpoint in this build (only a send that reports
+ *     `credits_used`), so its remaining can only be inferred from the local
+ *     ledger. It is reported with `source: "inferred_from_ledger"` so a reader
+ *     never mistakes an inferred figure for one the gateway stated.
+ *
+ * Both feed the same sellable pool; `liveAvailableUnits` is the Moolre balance
+ * when it could be read (the authoritative one), otherwise the ledger's available
+ * units — never a fabricated sum.
+ */
+export const getProviderSmsBalances = async () => {
+  const configured = isMoolreSmsConfigured();
+
+  let moolre = {
+    balance: null,
+    ready: false,
+    reasons: [],
+    source: "not_configured",
+  };
+
+  if (configured) {
+    try {
+      const readiness = await getMoolreSmsReadiness();
+      moolre = {
+        balance: readiness.balance,
+        ready: readiness.ready,
+        reasons: readiness.reasons,
+        senderId: readiness.senderId,
+        source: "moolre_api",
+      };
+    } catch (error) {
+      moolre = {
+        balance: null,
+        ready: false,
+        reasons: [String(error?.message || "Moolre balance could not be read")],
+        source: "unavailable",
+      };
+    }
+  }
+
+  return {
+    moolre,
+    // Arkesel exposes no balance endpoint here; the ledger is the only figure we
+    // can show, and it is labelled as such.
+    arkesel: { balance: null, ready: null, reasons: [], source: "inferred_from_ledger" },
+    liveAvailableUnits: moolre.balance !== null ? Number(moolre.balance) : null,
+  };
+};
+
 export default {
   isMoolreSmsConfigured,
   sendMoolreSms,
