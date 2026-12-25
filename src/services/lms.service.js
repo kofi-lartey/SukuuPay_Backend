@@ -249,11 +249,20 @@ export const getSubmission = async ({ submissionId, user, campusId }) => {
 export const createMeeting = async ({ data, user, schoolId, teacherId, campusId }) => {
   const cid = normaliseCampusId(campusId);
   await assertCanWriteCampus(user, cid);
-  const { className, title, startAt, endAt } = data;
+  const { className, title, startAt, endAt, meetingLink } = data;
   if (!className || !title) {
     throw new ApiError("className and title required", 400, "BAD_REQUEST");
   }
-  const roomName = `SukuuPay-${schoolId}-${Date.now()}`;
+  // Validate external meeting link if provided
+  if (meetingLink) {
+    try {
+      const u = new URL(meetingLink);
+      if (u.protocol !== "https:") throw new Error("not https");
+    } catch {
+      throw new ApiError("meetingLink must be a valid https URL", 400, "BAD_REQUEST");
+    }
+  }
+  const roomName = meetingLink ? null : `SukuuPay-${schoolId}-${Date.now()}`;
   const now = new Date();
   const s = startAt ? new Date(startAt) : now;
   const status = s > now ? "scheduled" : "live";
@@ -264,6 +273,7 @@ export const createMeeting = async ({ data, user, schoolId, teacherId, campusId 
     teacherId,
     title,
     roomName,
+    meetingLink: meetingLink || null,
     startAt: s,
     endAt: endAt ? new Date(endAt) : null,
     status,

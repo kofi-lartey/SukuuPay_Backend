@@ -288,6 +288,7 @@ export const AUDIT_ACTIONS = {
   // be asked to prove.
   ATTENDANCE_BULK_MARK: "attendance.bulk_mark",
   ATTENDANCE_AUTO_MARK: "attendance.auto_mark",
+  ATTENDANCE_AUTO_MISS: "attendance.auto_miss",
   REPORT_CARD_COMPILE: "report_card.compile",
   REPORT_CARD_PUBLISH: "report_card.publish",
   REPORT_CARD_TEACHER_REVIEW_VIEWED: "report_card.teacher_review.viewed",

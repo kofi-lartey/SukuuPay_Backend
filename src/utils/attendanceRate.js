@@ -59,6 +59,7 @@ export const summariseAttendance = (records = []) => {
   let absent = 0;
   let excused = 0;
   let holiday = 0;
+  let missed = 0;
 
   for (const record of records) {
     switch (record?.status) {
@@ -77,6 +78,12 @@ export const summariseAttendance = (records = []) => {
       case "holiday":
         holiday += 1;
         break;
+      case "missed":
+        // An unrecorded day the sweep filled in as "missed". It is an absence
+        // for rate purposes, but tracked separately so reports can distinguish
+        // "teacher marked absent" from "no register was ever taken".
+        missed += 1;
+        break;
       default:
         // A status this build does not know about is not counted anywhere.
         // Skipping it keeps the denominator honest rather than inventing a
@@ -85,8 +92,9 @@ export const summariseAttendance = (records = []) => {
     }
   }
 
-  // The days the register was taken: the ones the rate is a fraction of.
-  const totalDays = present + late + absent;
+  // The days the register was taken: the ones the rate is a fraction of. An
+  // auto-missed day counts here — an unrecorded absence lowers the rate.
+  const totalDays = present + late + absent + missed;
   const attended = present + late;
 
   return {
@@ -95,6 +103,7 @@ export const summariseAttendance = (records = []) => {
     absent,
     excused,
     holiday,
+    missed,
     attended,
     totalDays,
     // One decimal place, to match the shape every other surface prints.

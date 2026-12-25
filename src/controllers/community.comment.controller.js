@@ -8,6 +8,7 @@ import {
 } from "../services/communityComment.service.js";
 import { fetchLinkPreview } from "../utils/linkPreview.js";
 import { resolveErrorMessage } from "../middleware/errorHandler.js";
+import { onlineUserIdsFor } from "../sockets/presence.js";
 
 export const createCommentController = async (req, res) => {
   try {

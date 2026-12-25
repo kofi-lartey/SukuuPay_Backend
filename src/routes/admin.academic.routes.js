@@ -28,6 +28,7 @@ import {
   getReportReviewQueueController,
   getTeacherReviewQueueController,
   getTeacherReviewCardController,
+  getTeacherReviewCardPdfController,
 } from "../controllers/admin/recordsApproval.controller.js";
 import {
   saveTimetableForClassController,
@@ -165,6 +166,13 @@ router.get(
   requireSchool,
   validate(recordIdParamSchema, "params"),
   getTeacherReviewCardController
+);
+router.get(
+  "/reports/teacher-review/:recordId/pdf",
+  requireTeacher,
+  requireSchool,
+  validate(recordIdParamSchema, "params"),
+  getTeacherReviewCardPdfController
 );
 
 // ── Classes ──

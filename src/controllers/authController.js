@@ -375,10 +375,17 @@ export const login = async (req, res) => {
 export const logout = async (req, res) => {
   try {
     const user = req.user;
-    user.refreshToken = null;
-    user.refreshTokenExpires = null;
-    user.tokenVersion += 1;
-    await user.save();
+
+    // `req.user` is a Mongoose document for staff accounts but a plain object for
+    // students (see `authenticateUser`), so it may not expose `.save()`. Guard
+    // the persistence so a student logging out does not throw
+    // `TypeError: user.save is not a function`.
+    if (typeof user?.save === 'function') {
+      user.refreshToken = null;
+      user.refreshTokenExpires = null;
+      user.tokenVersion += 1;
+      await user.save();
+    }
 
     return res.status(200).json({ success: true, message: 'Signed out successfully' });
   } catch (error) {

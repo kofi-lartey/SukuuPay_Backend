@@ -32,7 +32,7 @@ const attendanceSchema = new mongoose.Schema(
     date: { type: Date, required: true, index: true },
     status: {
       type: String,
-      enum: ["present", "late", "absent", "excused", "holiday"],
+      enum: ["present", "late", "absent", "excused", "holiday", "missed"],
       required: true,
       index: true,
     },
@@ -41,7 +41,10 @@ const attendanceSchema = new mongoose.Schema(
     markedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true,
+      // Nullable: an unattended sweep (e.g. the daily auto-miss job) writes rows
+      // with no human actor. `autoMarked: true` marks those rows, and a teacher's
+      // later register submission overwrites both the status and markedBy.
+      required: false,
     },
     markedAt: { type: Date, default: Date.now },
     // Set when the school uses location-based auto-marking.

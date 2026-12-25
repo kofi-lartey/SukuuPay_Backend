@@ -1119,9 +1119,23 @@ export const submitStudentSelfLmsAssessment = async (user, assessmentId, answers
   const assessment = await Assessment.findById(assessmentId);
   if (!assessment) throw new ApiError("Not found", 404, "NOT_FOUND");
 
+  // Enforce the same assignment/campus/expiry rules as start. Submit previously
+  // accepted any assessment id and, with no existing submission, skipped the due
+  // date entirely — so a student could submit for another class or after the deadline.
+  if (assessment.status !== "published") throw new ApiError("Not available", 400, "NOT_AVAILABLE");
+  if (assessment.className !== student.studentClass) throw new ApiError("Not assigned", 403, "NOT_ASSIGNED");
+  const cid = student.campusId ? String(student.campusId) : null;
+  const visible = !assessment.sharingScope || assessment.sharingScope === "school" || !assessment.campusId || String(assessment.campusId) === cid || cid === null;
+  if (!visible) throw new ApiError("Not available at your campus", 403, "CAMPUS_NOT_VISIBLE");
+
   const existing = await Submission.findOne({ assessmentId: assessment._id, studentId: student._id });
   if (existing?.expiresAt && new Date() > new Date(new Date(existing.expiresAt).getTime() + 30000)) {
     throw new ApiError("Time expired", 400, "TIME_EXPIRED");
+  }
+  // A first submission has no expiry to check, so enforce the due date here. An
+  // existing submission is already capped at the due date when it was started.
+  if (!existing && assessment.dueDate && new Date() > new Date(assessment.dueDate)) {
+    throw new ApiError("Assessment expired", 400, "EXPIRED");
   }
 
   const qMap = new Map(assessment.questions.map((q) => [String(q._id), q]));

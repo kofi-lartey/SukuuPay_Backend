@@ -543,7 +543,7 @@ export const getTeacherReviewQueue = async (
   if (!className) match.className = { $in: assignedClassNames };
 
   const cards = await ReportCard.find(match)
-    .populate("studentId", "studentName studentId studentClass")
+    .populate("studentId", "studentName studentId studentClass studentImage")
     .lean();
 
   cards.sort((a, b) => {
@@ -662,7 +662,7 @@ export const getTeacherReviewCard = async (schoolId, userId, { recordId }) => {
     status: "review",
     deletedAt: null,
   })
-    .populate("studentId", "studentName studentId studentClass")
+    .populate("studentId", "studentName studentId studentClass studentImage")
     .lean();
   if (!card) {
     throw new ApiError("Report card not found", 404, "REPORT_CARD_NOT_FOUND");
@@ -699,7 +699,9 @@ const attachReportCardPdfs = async (schoolId, { className, term, academicYear })
   let cards;
   let school;
   try {
-    school = await School.findById(schoolId).select("name schoolName").lean();
+school = await School.findById(schoolId)
+      .select("name schoolName motto phone email address city region academic.grading")
+      .lean();
     cards = await ReportCard.find({
       schoolId,
       className,
@@ -708,14 +710,18 @@ const attachReportCardPdfs = async (schoolId, { className, term, academicYear })
       status: "published",
       pdfUrl: null,
       deletedAt: null,
-    }).populate("studentId", "studentName studentId");
+    }).populate("studentId", "studentName studentId studentImage");
   } catch {
     return; // a read failure here must not undo the publish
   }
 
   for (const card of cards) {
     try {
-      const buffer = await generateReportCardPdf(card, { school, student: card.studentId });
+      const buffer = await generateReportCardPdf(card, {
+        school,
+        student: card.studentId,
+        system: { name: process.env.PLATFORM_NAME || "SukuuPay", logoPath: null },
+      });
       const { url, publicId } = await uploadReportCardPdf(buffer, {
         student: card.studentId,
         term,

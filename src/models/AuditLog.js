@@ -146,6 +146,12 @@ const AUDIT_ACTIONS = [
   "parent.message_read",
   "parent.message_resolved",
 
+  // Attendance written by an unattended sweep. `markedBy` is null on these rows;
+  // `autoMarked: true` on the Attendance document distinguishes them from a
+  // teacher-confirmed mark, and a teacher's later register submission overwrites
+  // both.
+  "attendance.auto_miss",
+
   // Regulated SMS credit purchase. Kept separate because the questions asked of an
   // audit log differ per action: "who asked" is an access question, "who released the
   // units" is a money question, and "what did we buy from Arkesel" is a cost one. A

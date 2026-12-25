@@ -81,9 +81,10 @@ const meetingSchema = new mongoose.Schema({
   campusId: { type: mongoose.Schema.Types.ObjectId, ref: "Campus", default: null, index: true },
   className: { type: String, required: true, index: true },
   teacherId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
-  title: { type: String, required: true },
-  roomName: { type: String, required: true, unique: true },
-  startAt: { type: Date },
+   title: { type: String, required: true },
+   roomName: { type: String, default: null },
+   meetingLink: { type: String, default: null }, // external URL (Google Meet/Zoom/Teams)
+   startAt: { type: Date },
   endAt: { type: Date },
   status: { type: String, enum: ["scheduled", "live", "ended"], default: "live" },
   createdAt: { type: Date, default: Date.now },

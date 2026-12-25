@@ -6,6 +6,7 @@ import job from './utils/cron.js';
 import installmentReminderJob from './jobs/installmentReminder.job.js';
 import healthCheckJob from './jobs/healthCheck.job.js';
 import teacherAttendanceJob from './jobs/teacherAttendance.job.js';
+import studentAttendanceJob from './jobs/studentAttendance.job.js';
 import reportJob from './jobs/reportJob.js';
 import subscriptionGraceJob from './jobs/subscriptionGrace.job.js';
 import trialExpiryJob from './jobs/trialExpiry.job.js';
@@ -44,6 +45,7 @@ job.start(); // Start the cron job to run the health check every 14 minutes
 installmentReminderJob.start(); // Daily 08:00 Accra sweep of plan installments
 healthCheckJob.start(); // Every 5 min: probes MongoDB, payment gateways and SMS
 teacherAttendanceJob.start(); // Every 5 min: marks missed teacher periods
+studentAttendanceJob.start(); // Daily 18:00 Accra: marks unrecorded student days missed
 reportJob.start(); // Every minute: processes queued report export jobs
 subscriptionGraceJob.start(); // Every hour: locks grace-period subscriptions whose seven-day window has elapsed
 trialExpiryJob.start(); // Every hour: flips lapsed three-month trials to `expired` and starts the lockdown
