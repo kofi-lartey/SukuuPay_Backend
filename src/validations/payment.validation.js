@@ -133,7 +133,7 @@ export const initiatePaymentSchema = Joi.object({
     }),
   // 'momo' routes to a mobile money prompt and needs a MoMo number; 'card'
   // routes to the hosted checkout.
-  paymentMethod: Joi.string().valid("momo", "card").default("momo"),
+  paymentMethod: Joi.string().valid("manual", "momo", "card").default("manual"),
   // Either spelling, but not neither — checked after the fields are known.
   phoneNumber: Joi.string().trim().pattern(/^(0|233|\+233)[2-57][0-9]{8}$/).optional()
     .messages({ "string.pattern.base": "Invalid Ghana phone number format" }),
