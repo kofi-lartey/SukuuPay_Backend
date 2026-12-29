@@ -71,6 +71,7 @@ import {
   rejectSmsRequest,
   markSmsRequestRefunded,
   getPlatformSmsPool,
+  reconcilePool,
   recordPoolTopUp,
 } from '../services/smsPurchaseRequest.service.js';
 import {
@@ -795,6 +796,29 @@ adminRoute.post(
     }
   }
 );
+
+// Reconcile the pool ledger against the provider's live balance. Records the missing
+// units as a top-up when the gateway holds more than the ledger shows (and refuses to
+// guess when the ledger overstates the gateway), so the two agree and "Total topped
+// up" catches up with the pool instead of sitting out of sync.
+adminRoute.post('/sms/pool/reconcile', limits.write, async (req, res) => {
+  try {
+    const result = await reconcilePool({ actor: req.user });
+    return res.status(200).json({
+      success: result.reconciled || result.changed,
+      message: result.changed
+        ? `Reconciled: recorded ${result.addedUnits} units from the provider balance.`
+        : result.reconciled
+          ? 'Pool already reconciled with the provider balance.'
+          : `Pool not reconciled: ${result.reason}`,
+      data: result,
+    });
+  } catch (error) {
+    return res
+      .status(error.status || 500)
+      .json({ success: false, message: resolveErrorMessage(error) });
+  }
+});
 
 adminRoute.get('/sms/requests', async (req, res) => {
   try {

@@ -497,7 +497,7 @@ export const approveSmsRequest = async (requestId, admin) => {
       reference: request.payment?.reference || null,
       requestId: request._id,
       schoolId: request.schoolId,
-      balanceAfter: pool.availableUnits - request.units,
+      balanceAfter: availability.availableUnits - request.units,
       note: `Allocated to ${request.requestId}`,
       createdBy: admin?._id || null,
     });
@@ -721,6 +721,11 @@ export const getPlatformSmsPool = async () => {
     ledgerAvailableUnits: availability.ledgerAvailableUnits,
     reconciled: availability.reconciled,
     providerRead: availability.providerRead,
+    // True when the provider balance is authoritative but the ledger disagrees, so the
+    // ledger-derived totals (topped-up / allocated) cannot be shown as current — the
+    // console would otherwise print "Available 430, Total topped up 0", two different
+    // bases side by side. The cards render "—" for those while this is true.
+    ledgerStale: availability.providerAuthoritative && !availability.reconciled,
     totalToppedUp: availability.totalToppedUp,
     totalAllocated: availability.totalAllocated,
     // The figure the console was missing before this feature: the units bought on
@@ -737,6 +742,109 @@ export const getPlatformSmsPool = async () => {
     providerBalances: availability.providerBalances,
     // The real remaining bundle, identical to the authoritative availableUnits.
     liveAvailableUnits: availability.availableUnits,
+  };
+};
+
+/**
+ * Reconcile the platform pool ledger against the provider's own balance.
+ *
+ * The ledger is append-only and only moves when a top-up or allocation is recorded,
+ * so it can drift from what the gateway actually holds (a purchase made but never
+ * logged, units spent outside the ledger, or a reset). Availability already trusts
+ * the provider when it reports one; this closes the loop by *recording* the missing
+ * units as a top-up entry, so the ledger catches up and the two agree again.
+ *
+ * It only writes when there is a real, positive gap and the provider balance is
+ * readable and authoritative. It never invents a reversal or edits history — and it
+ * refuses to act when the ledger overstates the provider (ledger > provider), because
+ * that needs a human decision (units spent outside the ledger) rather than an
+ * automated guess.
+ *
+ * Idempotent: a second run with nothing changed reports `changed: false` and writes
+ * nothing.
+ *
+ * @returns {Promise<{ reconciled: boolean, changed: boolean, reason?: string,
+ *   addedUnits?: number, ledgerAvailableUnits: number, providerBalance: number|null,
+ *   availableUnits: number }>}
+ */
+export const reconcilePool = async ({ actor } = {}) => {
+  const ledger = await getPoolTotals();
+  const providerBalances = await getProviderSmsBalances();
+  const settings = await getCachedPlatformSettings();
+  const provider = settings?.sms?.provider || "arke";
+
+  // Only Moolre reports a balance here; Arkesel has no endpoint, so there is nothing
+  // to reconcile against and the ledger stands.
+  if (provider !== "moolre") {
+    return {
+      reconciled: false,
+      changed: false,
+      reason: "configured provider has no readable balance endpoint",
+      ledgerAvailableUnits: ledger.availableUnits,
+      providerBalance: null,
+      availableUnits: ledger.availableUnits,
+    };
+  }
+
+  const providerBalance = providerBalances?.moolre?.balance;
+  const providerRead = providerBalance !== null && providerBalance !== undefined;
+  if (!providerRead) {
+    return {
+      reconciled: false,
+      changed: false,
+      reason: "provider balance could not be read",
+      ledgerAvailableUnits: ledger.availableUnits,
+      providerBalance: null,
+      availableUnits: ledger.availableUnits,
+    };
+  }
+
+  const providerNumber = Number(providerBalance);
+  const ledgerAvailable = ledger.availableUnits;
+
+  if (ledgerAvailable === providerNumber) {
+    return {
+      reconciled: true,
+      changed: false,
+      ledgerAvailableUnits: ledgerAvailable,
+      providerBalance: providerNumber,
+      availableUnits: ledgerAvailable,
+    };
+  }
+
+  if (providerNumber > ledgerAvailable) {
+    // The gateway holds units the ledger never recorded. Record the missing amount as
+    // a top-up so the ledger's available catches up to the provider's.
+    const delta = providerNumber - ledgerAvailable;
+    const entry = await recordPoolTopUp(
+      {
+        units: delta,
+        provider: "moolre",
+        reference: null,
+        note: `Auto-reconciled to Moolre balance (${providerNumber}; ledger had ${ledgerAvailable})`,
+      },
+      actor
+    );
+    return {
+      reconciled: true,
+      changed: true,
+      addedUnits: delta,
+      ledgerAvailableUnits: ledgerAvailable,
+      providerBalance: providerNumber,
+      availableUnits: ledgerAvailable + delta,
+      entryId: entry?.entryId ?? null,
+    };
+  }
+
+  // Ledger overstates the gateway (units spent outside the ledger). A top-up cannot
+  // fix that and a blind reversal would be a guess, so stop and let a human decide.
+  return {
+    reconciled: false,
+    changed: false,
+    reason: "ledger exceeds provider balance; needs manual review",
+    ledgerAvailableUnits: ledgerAvailable,
+    providerBalance: providerNumber,
+    availableUnits: ledgerAvailable,
   };
 };
 
@@ -832,6 +940,7 @@ export default {
   listRequestsForSchool,
   getSmsRequestForSchool,
   getPlatformSmsPool,
+  reconcilePool,
   recordPoolTopUp,
 };
 
