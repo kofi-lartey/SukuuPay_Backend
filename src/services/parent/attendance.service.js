@@ -98,10 +98,13 @@ export const getStudentAttendanceForTerm = async (token, { term } = {}) => {
   */
   const academicYear = resolveSchoolAcademicYear(school);
   const { start, end } = resolveTermRange(requestedTerm, academicYear, school);
+  const todayDate = new Date();
+  todayDate.setUTCHours(0, 0, 0, 0);
+  const effectiveEnd = end < todayDate ? todayDate : end;
 
   const records = await Attendance.find({
     studentId: student._id,
-    date: { $gte: start, $lte: end },
+    date: { $gte: start, $lte: effectiveEnd },
     deletedAt: null,
   })
     .sort({ date: 1 })
@@ -123,7 +126,7 @@ export const getStudentAttendanceForTerm = async (token, { term } = {}) => {
   // rather than in the client — which would otherwise need the term's date range
   // to do it.
   const monthsMap = new Map();
-  for (const day of daysBetween(start, end)) {
+  for (const day of daysBetween(start, effectiveEnd)) {
     const iso = isoDay(day);
     const key = iso.slice(0, 7);
 
@@ -139,6 +142,7 @@ export const getStudentAttendanceForTerm = async (token, { term } = {}) => {
         late: 0,
         absent: 0,
         excused: 0,
+        missed: 0,
         days: [],
       });
     }
@@ -151,12 +155,14 @@ export const getStudentAttendanceForTerm = async (token, { term } = {}) => {
     let status;
     if (record) status = record.status;
     else if (isFuture) status = "future";
-    else status = "holiday";
+    else if (isWeekend) status = "holiday";
+    else status = "missed";
 
     if (status === "present") bucket.present += 1;
     else if (status === "late") bucket.late += 1;
     else if (status === "absent") bucket.absent += 1;
     else if (status === "excused") bucket.excused += 1;
+    else if (status === "missed") bucket.missed += 1;
 
     bucket.days.push({ date: iso, day: day.getUTCDate(), status, isToday: iso === todayIso });
   }
