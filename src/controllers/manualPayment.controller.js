@@ -1,4 +1,4 @@
-import { createManualPaymentIntent, confirmManualPayment } from '../services/manualPayment.service.js';
+import { createManualPaymentIntent, confirmManualPayment, recordManualPayment } from '../services/manualPayment.service.js';
 
 import { resolveErrorMessage } from '../middleware/errorHandler.js';
 export const initiateManualPaymentController = async (req, res) => {

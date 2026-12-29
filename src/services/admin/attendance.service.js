@@ -48,6 +48,7 @@ export const bulkMarkAttendance = async (schoolId, userId, payload) => {
   const students = await Student.find({
     _id: { $in: studentIds },
     schoolId,
+    studentClass: className,
     deletedAt: null,
   })
     .select("_id")
@@ -58,7 +59,7 @@ export const bulkMarkAttendance = async (schoolId, userId, payload) => {
   if (unknown.length > 0) {
     throw new ApiError(
       400,
-      `${unknown.length} student${unknown.length === 1 ? "" : "s"} do not belong to this school`,
+      `${unknown.length} student${unknown.length === 1 ? "" : "s"} do not belong to this class/school`,
       "INVALID_STUDENTS"
     );
   }
