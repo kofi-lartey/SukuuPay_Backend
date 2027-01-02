@@ -389,6 +389,8 @@ const AUDIT_ACTIONS = [
   "financial.batch_signed",
   "financial.batch_approved",
   "financial.batch_rejected",
+  "calendar.vacated.notified",
+  "calendar.reopening.notified",
 ];
 
 const auditLogSchema = new mongoose.Schema(

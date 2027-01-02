@@ -524,7 +524,6 @@ const schoolModel = new mongoose.Schema(
        // Default reporting time used in reopening notices.
        reportingTime: { type: String, default: '7:30 AM', trim: true, maxlength: 40 },
        defaultTermWeeks: { type: Number, default: 13, min: 1, max: 24 },
-       defaultTermWeeks: { type: Number, default: 13, min: 1, max: 24 },
        defaultGradingPeriods: {
          type: [
            {

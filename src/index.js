@@ -10,6 +10,7 @@ import studentAttendanceJob from './jobs/studentAttendance.job.js';
 import reportJob from './jobs/reportJob.js';
 import subscriptionGraceJob from './jobs/subscriptionGrace.job.js';
 import trialExpiryJob from './jobs/trialExpiry.job.js';
+import calendarJob from './jobs/calendar.job.js';
 import smsQueueJob from './jobs/smsQueue.job.js';
 import durableSchedulersJob from './jobs/durableSchedulers.job.js';
 import routes from './routes/index.js';
@@ -49,6 +50,7 @@ studentAttendanceJob.start(); // Daily 18:00 Accra: marks unrecorded student day
 reportJob.start(); // Every minute: processes queued report export jobs
 subscriptionGraceJob.start(); // Every hour: locks grace-period subscriptions whose seven-day window has elapsed
 trialExpiryJob.start(); // Every hour: flips lapsed three-month trials to `expired` and starts the lockdown
+calendarJob.start(); // Every 5 min: school calendar vacating/reopening notifications
 smsQueueJob.start(); // Every minute: drains queued/scheduled SMS broadcasts (durable, was manual-only)
 durableSchedulersJob.start(); // Every minute: runs due scheduled email/WhatsApp jobs (durable, restart-safe)
 app.set('trust proxy', 1);

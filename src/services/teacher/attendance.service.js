@@ -129,6 +129,7 @@ export const getStudentAttendance = async (user, studentId, { term } = {}) => {
       late: summary.late,
       absent: summary.absent,
       excused: summary.excused,
+      missed: summary.missed,
       totalDays: summary.totalDays,
     },
     recent: records

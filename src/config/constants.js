@@ -410,6 +410,8 @@ export const AUDIT_ACTIONS = {
   FINANCIAL_BATCH_SIGNED: "financial.batch_signed",
   FINANCIAL_BATCH_APPROVED: "financial.batch_approved",
   FINANCIAL_BATCH_REJECTED: "financial.batch_rejected",
+  CALENDAR_VACATED_NOTIFIED: "calendar.vacated.notified",
+  CALENDAR_REOPENING_NOTIFIED: "calendar.reopening.notified",
 };
 
 /**
@@ -455,6 +457,11 @@ export const NOTIFICATION_TYPES = {
   SYSTEM_INFO: "system.info",
   /** A system operation failed and needs attention. */
   SYSTEM_ERROR: "system.error",
+
+  // --- Academic calendar / school vacating ---
+  SCHOOL_VACATED: "school.vacated",
+  SCHOOL_REOPENING: "school.reopening",
+  SCHOOL_CLOSING_SOON: "school.closing_soon",
 
   // ── Raised from the public parent pay portal ──
   /** An unlinked account asking to join a school. Routed to existing admins. */
@@ -619,6 +626,7 @@ export const SMS_CATEGORIES = [
   "pta",
   "pta_meeting",
   "school_reopening",
+  "school_vacating",
   "emergency_alert",
   "general_announcement",
   "custom",
@@ -701,6 +709,13 @@ export const SMS_PRESET_TEMPLATES = [
     category: "school_reopening",
     body: "Dear {parentName}, {studentName} resumes school on {resumptionDate} at {reportingTime} for {term} at {schoolName}. Please ensure all fees are cleared. Term ends {termEndDate}.",
     requiredTokens: ["resumptionDate", "reportingTime"],
+  },
+  {
+    key: "school_vacated",
+    name: "School Vacated",
+    category: "school_vacating",
+    body: "School has vacated and will be reopening on {reopeningDate}. Term: {term}. Reporting time {reportingTime}. {schoolName}",
+    requiredTokens: ["reopeningDate"],
   },
   {
     key: "emergency_alert",

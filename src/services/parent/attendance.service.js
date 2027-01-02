@@ -125,8 +125,9 @@ export const getStudentAttendanceForTerm = async (token, { term } = {}) => {
   // and the page renders them as separate blocks, so the grouping is done here
   // rather than in the client — which would otherwise need the term's date range
   // to do it.
-  const monthsMap = new Map();
-  for (const day of daysBetween(start, effectiveEnd)) {
+    const monthsMap = new Map();
+    const dayStatuses = [];
+    for (const day of daysBetween(start, effectiveEnd)) {
     const iso = isoDay(day);
     const key = iso.slice(0, 7);
 
@@ -164,6 +165,8 @@ export const getStudentAttendanceForTerm = async (token, { term } = {}) => {
     else if (status === "excused") bucket.excused += 1;
     else if (status === "missed") bucket.missed += 1;
 
+    dayStatuses.push(status);
+
     bucket.days.push({ date: iso, day: day.getUTCDate(), status, isToday: iso === todayIso });
   }
 
@@ -171,8 +174,10 @@ export const getStudentAttendanceForTerm = async (token, { term } = {}) => {
 
   // One definition of the rate, shared with the teacher's own view — see
   // `utils/attendanceRate.js`. A `late` mark is an attendance; an `excused` day
-  // and a `holiday` are days the family is not scored on.
-  const summary = summariseAttendance(records);
+  // and a `holiday` are days the family is not scored on. Derived `missed` days
+  // (unrecorded past school days) count as absences, so the termly rate reflects
+  // them rather than silently treating an unrecorded day as no day at all.
+  const summary = summariseAttendance(dayStatuses.map((s) => ({ status: s })));
 
   const recent = records
     .slice(-10)
@@ -206,6 +211,7 @@ export const getStudentAttendanceForTerm = async (token, { term } = {}) => {
       late: summary.late,
       absent: summary.absent,
       excused: summary.excused,
+      missed: summary.missed,
       totalDays: summary.totalDays,
     },
     months,

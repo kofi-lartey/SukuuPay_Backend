@@ -28,6 +28,7 @@ import { adminAttendanceRoute } from './admin.attendance.routes.js';
 import { adminRecordsRoute } from './admin.records.routes.js';
 import { adminTimetableRoute } from './admin.timetable.routes.js';
 import { adminAcademicRoute } from './admin.academic.routes.js';
+import { calendarRoute } from './calendar.routes.js';
 import { adminLessonPlanRoute } from './admin.lessonPlan.routes.js';
 import { healthRoute } from './health.routes.js';
 import { whatsappRoute } from './whatsapp.routes.js';
@@ -157,6 +158,7 @@ router.use('/admin', adminTimetableRoute);
 // paths (`/academic`, `/grades`, `/reports/{compile,publish,…}`, `/classes`,
 // `/timetables`) collide with none of the platform console's.
 router.use('/admin', adminAcademicRoute);
+router.use('/admin/calendar', calendarRoute);
 router.use('/admin/lesson-plans', adminLessonPlanRoute);
 
 router.use('/', manualPaymentRoute);

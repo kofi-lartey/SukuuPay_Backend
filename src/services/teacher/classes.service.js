@@ -126,7 +126,7 @@ const computeAttendanceRate = async (schoolId, className, term, school, academic
     schoolId,
     className,
     date: { $gte: start, $lte: end },
-    status: { $in: ["present", "late", "absent"] },
+    status: { $in: ["present", "late", "absent", "missed"] },
     deletedAt: null,
   })
     .select("status")
