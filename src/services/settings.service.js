@@ -7,6 +7,7 @@ import { IdCardBatch } from "../models/IdCardBatch.js";
 import ApiError from "../utils/ApiError.js";
 import { AUDIT_ACTIONS, ID_CARD_BATCH_STATUS } from "../config/constants.js";
 import { log as auditLog } from "../utils/auditService.js";
+import { normalizeGradingConfig } from "../utils/gradingConfig.js";
 
 const resolveSchoolId = (user, explicitSchoolId) => {
   if (user && user.role === "super_admin") {
@@ -61,6 +62,7 @@ export const getSchoolSettings = async (schoolId, requester) => {
       classes: school.academic?.classes || [],
       finalYearClasses: school.academic?.finalYearClasses || [],
       gradingSystem: school.academic?.gradingSystem || "WAEC",
+      grading: normalizeGradingConfig(school.academic?.grading),
       ptaMeeting: school.academic?.ptaMeeting || null,
       reportingTime: school.academic?.reportingTime || "7:30 AM",
     },
@@ -178,7 +180,38 @@ export const updateSchoolSettings = async (schoolId, data, requester) => {
   return getSchoolSettings(schoolId, requester);
 };
 
-// ──────────────────── PUT academic year & term ────────────────────
+// ──────────────────── PUT grading policy ────────────────────
+export const updateGradingSettings = async (schoolId, data, requester) => {
+  const scopedSchoolId = resolveSchoolId(requester, schoolId);
+  if (!scopedSchoolId) {
+    throw new ApiError("No school in scope", 403, "NO_SCHOOL_SCOPE");
+  }
+
+  const school = await School.findOne({ _id: scopedSchoolId, deletedAt: null });
+  if (!school) throw new ApiError("School not found", 404, "NOT_FOUND");
+
+  if (!school.academic) school.academic = {};
+  const merged = {
+    ...(school.academic.grading || {}),
+    ...data,
+  };
+  const normalized = normalizeGradingConfig(merged);
+  school.academic.grading = normalized;
+
+  await school.save();
+
+  await auditLog({
+    action: AUDIT_ACTIONS.SETTINGS_UPDATE,
+    entity: "School",
+    entityId: school._id,
+    userId: requester._id,
+    schoolId: scopedSchoolId,
+    meta: { grading: normalized },
+  });
+
+  return { grading: normalized };
+};
+
 export const updateAcademicYear = async (schoolId, data, requester) => {
   const scopedSchoolId = resolveSchoolId(requester, schoolId);
   if (!scopedSchoolId) {

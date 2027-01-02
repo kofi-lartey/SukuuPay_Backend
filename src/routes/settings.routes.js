@@ -7,6 +7,7 @@ import {
   getSchoolBillingController,
   getIdCardSettingsController,
   updateIdCardSettingsController,
+  updateGradingSettingsController,
 } from "../controllers/settings.controller.js";
 import { authenticate, authorize } from "../middleware/authenticate.js";
 import { validate } from "../middleware/validate.js";
@@ -17,12 +18,14 @@ import {
   updateNotificationPrefsSchema,
   billingQuerySchema,
   idCardSettingsUpdateSchema,
+  updateGradingSchema,
 } from "../validations/settings.validation.js";
 import { rateLimit } from "../middleware/rateLimit.js";
 
 export const settingsRoute = Router();
 
 const requireSchoolAdmin = authorize("super_admin", "school_admin", "accountant");
+const requireGradingEditor = authorize("super_admin", "school_admin", "teacher");
 const settingsRateLimit = rateLimit({
   windowMs: 60 * 1000,
   max: 30,
@@ -83,7 +86,16 @@ settingsRoute.get(
   getSchoolBillingController
 );
 
-// GET /settings/:schoolId/id-cards — get ID card settings
+// PUT /settings/:schoolId/grading — update grading policy (teachers may edit)
+settingsRoute.put(
+  "/:schoolId/grading",
+  authenticate,
+  requireGradingEditor,
+  settingsRateLimit,
+  validate(schoolIdParamSchema, "params"),
+  validate(updateGradingSchema),
+  updateGradingSettingsController
+);
 settingsRoute.get(
   "/:schoolId/id-cards",
   authenticate,

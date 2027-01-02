@@ -97,6 +97,25 @@ export const idCardSettingsUpdateSchema = Joi.object({
   includeCutGuides: Joi.boolean().optional(),
 }).min(1);
 
+export const updateGradingSchema = Joi.object({
+  classWeight: Joi.number().min(0).max(100).optional(),
+  examWeight: Joi.number().min(0).max(100).optional(),
+  classMax: Joi.number().min(1).optional(),
+  examMax: Joi.number().min(1).optional(),
+  components: Joi.array()
+    .items(
+      Joi.object({
+        key: Joi.string().trim().max(40).required(),
+        label: Joi.string().trim().max(40).required(),
+        weight: Joi.number().min(0).optional(),
+        maxScore: Joi.number().min(1).required(),
+      })
+    )
+    .min(1)
+    .max(20)
+    .optional(),
+}).min(1);
+
 export const idCardSettingsSchema = Joi.object({
   schoolId: objectId.required().messages({
     "string.pattern.base": "Invalid school ID format",

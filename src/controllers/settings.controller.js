@@ -6,6 +6,7 @@ import {
   getSchoolBilling,
   getIdCardSettings,
   updateIdCardSettings,
+  updateGradingSettings,
 } from "../services/settings.service.js";
 
 import { resolveErrorMessage } from "../middleware/errorHandler.js";
@@ -117,7 +118,22 @@ export const updateNotificationPrefsController = async (req, res) => {
   }
 };
 
-// ── GET /settings/:schoolId/billing — get subscription + billing info ──
+// ── PUT /settings/:schoolId/grading — update grading policy ──
+export const updateGradingSettingsController = async (req, res) => {
+  try {
+    const data = await updateGradingSettings(req.params.schoolId, req.body, req.user);
+    return res.status(200).json({
+      success: true,
+      message: "Grading policy updated successfully",
+      data,
+    });
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      success: false,
+      message: resolveErrorMessage(error),
+    });
+  }
+};
 export const getSchoolBillingController = async (req, res) => {
   try {
     const billing = await getSchoolBilling(req.params.schoolId, req.query, req.user);

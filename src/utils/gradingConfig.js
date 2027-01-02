@@ -97,7 +97,7 @@ export const normalizeGradingConfig = (config = {}) => {
     : DEFAULT_CLASS_COMPONENTS;
 
   const seen = new Set();
-  const components = rawComponents
+  const mapped = rawComponents
     .filter((part) => part && CLASS_COMPONENT_KEYS.includes(part.key))
     .filter((part) => {
       if (seen.has(part.key)) return false;
@@ -107,11 +107,23 @@ export const normalizeGradingConfig = (config = {}) => {
     .map((part) => ({
       key: part.key,
       label: String(part.label || part.key).trim().slice(0, 40) || part.key,
-      weight: isFiniteNumber(part.weight) ? Math.max(0, Number(part.weight)) : 0,
+      weight: isFiniteNumber(part.weight) ? Math.max(0, Number(part.weight)) : null,
       maxScore: isFiniteNumber(part.maxScore) && Number(part.maxScore) > 0
         ? Number(part.maxScore)
         : EXAM_SCORE_MAX,
     }));
+
+  // If the teacher did not supply weights (or all are zero), derive them from
+  // the max scores so the parts split the class assessment proportionally.
+  // This keeps the UI simple: a teacher only enters the mark a part is out of.
+  const totalWeight = mapped.reduce((s, c) => s + (c.weight ?? 0), 0);
+  const totalMax = mapped.reduce((s, c) => s + (c.maxScore || 0), 0);
+  const components = totalWeight > 0
+    ? mapped.map((c) => ({ ...c, weight: c.weight ?? 0 }))
+    : mapped.map((c) => ({
+        ...c,
+        weight: totalMax > 0 ? (c.maxScore / totalMax) * classWeight : 0,
+      }));
 
   return {
     classWeight,
