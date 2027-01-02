@@ -381,6 +381,47 @@ export const generateReceiptPdf = async (payment = {}, { student, school } = {})
   doc.text(bv, valueRight - bw - 6, y + 2, { lineBreak: false });
   y += bandH;
 
+  // Payment history
+  const history = Array.isArray(p.paymentHistory) ? p.paymentHistory : [];
+  if (history.length) {
+    y += 13.5;
+    ensureSpace(20 + history.length * 12);
+    doc.font(uiFont(true)).fontSize(8.625).fillColor("#4a5a52");
+    doc.text("Payment history", PAD_X, y, { lineBreak: false });
+    y += 8.625 + 4;
+    doc.font(uiFont(true)).fontSize(8).fillColor("#4a5a52");
+    doc.text("DATE", PAD_X, y, { lineBreak: false, width: CONTENT_W * 0.3 });
+    doc.text("REF", PAD_X + CONTENT_W * 0.3, y, { lineBreak: false, width: CONTENT_W * 0.3 });
+    doc.text("METHOD", PAD_X + CONTENT_W * 0.6, y, { lineBreak: false, width: CONTENT_W * 0.2 });
+    const amtHeader = "AMOUNT";
+    const ahw = doc.widthOfString(amtHeader);
+    doc.text(amtHeader, PAD_X + CONTENT_W - ahw, y, { lineBreak: false });
+    y += 10;
+    hline(PAD_X, y, CONTENT_W, "#c9dcc4", 0.5);
+    y += 4;
+    let running = 0;
+    for (const h of history) {
+      ensureSpace(12);
+      running += Number(h.amount || 0);
+      doc.font(uiFont(false)).fontSize(8).fillColor("#4a5a52");
+      doc.text(fmtDate(h.date), PAD_X, y, { lineBreak: false, width: CONTENT_W * 0.3 });
+      doc.text(String(h.reference || ""), PAD_X + CONTENT_W * 0.3, y, { lineBreak: false, width: CONTENT_W * 0.3 });
+      doc.text(String(h.method || ""), PAD_X + CONTENT_W * 0.6, y, { lineBreak: false, width: CONTENT_W * 0.2 });
+      doc.font(amtFont(false)).fontSize(8).fillColor("#4a5a52");
+      const amt = money(h.amount);
+      const aw = doc.widthOfString(amt);
+      doc.text(amt, PAD_X + CONTENT_W - aw, y, { lineBreak: false });
+      y += 11;
+    }
+    y += 4;
+    doc.font(uiFont(true)).fontSize(8).fillColor("#4a5a52");
+    doc.text("Running total", PAD_X, y, { lineBreak: false, width: CONTENT_W * 0.8 });
+    const rt = money(running);
+    const rtw = doc.widthOfString(rt);
+    doc.text(rt, PAD_X + CONTENT_W - rtw, y, { lineBreak: false });
+    y += 11;
+  }
+
   // ──────── 6. NOTES ────────
   y += 19.5; // 26px margin-top
   ensureSpace(60);

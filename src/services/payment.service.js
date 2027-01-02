@@ -1520,6 +1520,22 @@ export const generateReceipt = async (paymentId, user) => {
       feesBreakdown: payment.feesBreakdown,
       totalFees: payment.studentId?.totalOwed ?? payment.amount,
       paidToDate: Math.max(0, (payment.studentId?.totalPaid || 0) - (payment.amount || 0)),
+      paymentHistory: await (async () => {
+        const hist = await Payment.find({
+          studentId: payment.studentId._id,
+          status: "completed",
+          deletedAt: null,
+        })
+          .sort({ completedAt: 1, createdAt: 1 })
+          .select("paymentId receiptNumber amount paymentMethod completedAt createdAt")
+          .lean();
+        return hist.map((p) => ({
+          date: p.completedAt || p.createdAt,
+          amount: p.amount,
+          reference: p.receiptNumber || p.paymentId,
+          method: p.paymentMethod,
+        }));
+      })(),
     },
     // The primary parent's subdocument id, so a supplied email can be
     // persisted against the right record.
