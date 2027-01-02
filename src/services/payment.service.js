@@ -1519,7 +1519,7 @@ export const generateReceipt = async (paymentId, user) => {
       description: payment.description,
       feesBreakdown: payment.feesBreakdown,
       totalFees: payment.studentId?.totalOwed ?? payment.amount,
-      paidToDate: payment.studentId?.totalPaid ?? payment.amount,
+      paidToDate: Math.max(0, (payment.studentId?.totalPaid || 0) - (payment.amount || 0)),
     },
     // The primary parent's subdocument id, so a supplied email can be
     // persisted against the right record.

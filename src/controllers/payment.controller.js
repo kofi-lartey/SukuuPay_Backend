@@ -616,7 +616,7 @@ export const getParentReceiptPdfController = async (req, res) => {
         amount: payment.amount,
         feesBreakdown: payment.feesBreakdown,
         totalFees: student?.totalOwed ?? payment.amount,
-        paidToDate: student?.totalPaid ?? payment.amount,
+        paidToDate: Math.max(0, (student?.totalPaid ?? 0) - (payment?.amount ?? 0)),
         paymentMethod: payment.paymentMethod,
         completedAt: payment.completedAt,
         createdAt: payment.createdAt,

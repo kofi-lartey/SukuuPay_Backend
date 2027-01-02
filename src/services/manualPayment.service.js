@@ -111,6 +111,7 @@ export const recordManualPayment = async (body, user) => {
         );
       }
 
+      // Link to active installment plan if present.
       const at = receivedAt ? new Date(receivedAt) : new Date();
       const sequence = await nextPaymentSequence(school._id, session);
       const paymentId = `PAY-MAN-${sequence}`;
@@ -124,8 +125,6 @@ export const recordManualPayment = async (body, user) => {
             paymentPlanId: null,
             amount,
             currency: "GHS",
-            // `completed` immediately: the money is physically in the bursar's
-            // hands, so there is no gateway callback to wait for.
             status: "completed",
             paymentMethod: method,
             provider: "manual",
@@ -137,7 +136,6 @@ export const recordManualPayment = async (body, user) => {
             receiptGeneratedAt: at,
             initiatedAt: at,
             completedAt: at,
-            // Set here, which is what makes a later webhook a no-op.
             settlement: { appliedAt: at, reference: reference || null },
             createdBy: user._id,
           },
@@ -145,9 +143,14 @@ export const recordManualPayment = async (body, user) => {
         { session }
       );
 
-      // The student is moved in the same transaction. `totalPaid` and `balance`
-      // are the fields the roster, the KPI band and the reports read, so a
-      // payment that does not land here is invisible to all of them.
+      const activePlan = await PaymentPlan.findOne({ studentId: student._id, planStatus: "active", deletedAt: null }).session(session);
+      const createdPayment = payment[0];
+      if (activePlan) {
+        createdPayment.paymentPlanId = activePlan._id;
+        await createdPayment.save({ session });
+      }
+
+      // The student is moved in the same transaction...
       student.totalPaid = (student.totalPaid || 0) + amount;
       student.balance = (student.totalOwed || 0) - student.totalPaid;
       student.updatedBy = user._id;
@@ -162,29 +165,33 @@ export const recordManualPayment = async (body, user) => {
       await auditService.log({
         action: "payment.record_manual",
         entity: "Payment",
-        entityId: payment[0]._id,
+        entityId: createdPayment._id,
         userId: user._id,
         schoolId: student.schoolId,
-        meta: { paymentId, studentRef, amount, method, balanceAfter: student.balance },
+        meta: { paymentId, studentRef, amount, method, balanceAfter: student.balance, paymentPlanId: activePlan?._id || null },
       });
 
       result = {
-        payment: payment[0].toJSON(),
+        payment: createdPayment.toJSON(),
         student: {
           _id: student._id,
           studentId: student.studentId,
-          studentName: student.studentName,
           totalPaid: student.totalPaid,
           balance: student.balance,
         },
       };
 
-      // The parent is told once the transaction has committed, not inside it:
-      // an SMS gateway called from inside a transaction holds the session open
-      // for the length of a network round trip, and a rollback would still have
-      // sent the message. The claim on the payment makes it exactly once.
-      notify = payment[0];
+      notify = createdPayment;
     });
+
+    if (notify?.paymentPlanId) {
+      try {
+        const { applyCompletedPaymentToPlan } = await import("./paymentPlan.service.js");
+        await applyCompletedPaymentToPlan(notify);
+      } catch (err) {
+        console.error("[MANUAL-PAYMENT] Plan application failed:", err?.message);
+      }
+    }
 
     if (notify) {
       try {
@@ -268,7 +275,7 @@ const generateReferenceCode = async (studentName) => {
   return code;
 };
 
-export const createManualPaymentIntent = async (token, amountExpected) => {
+export const createManualPaymentIntent = async (token, amountExpected, options = {}) => {
   const student = await Student.findOne({
     uniquePayLinkToken: String(token || "").toUpperCase(),
     deletedAt: null,
@@ -284,7 +291,16 @@ export const createManualPaymentIntent = async (token, amountExpected) => {
     expectedAmount: amountExpected,
   });
 
-  const activePlan = await PaymentPlan.findOne({ studentId: student._id, planStatus: "active" });
+  const plan = options.paymentPlanId
+    ? await PaymentPlan.findOne({ _id: options.paymentPlanId, studentId: student._id, deletedAt: null })
+    : await PaymentPlan.findOne({ studentId: student._id, planStatus: "active", deletedAt: null });
+
+  if (options.paymentPlanId && !plan) {
+    throw new ApiError("Payment plan not found", 404, "PLAN_NOT_FOUND");
+  }
+  if (plan && plan.planStatus !== "active") {
+    throw new ApiError("Selected payment plan is not active", 400, "PLAN_NOT_ACTIVE");
+  }
 
   await Payment.create({
     schoolId: student.schoolId,
@@ -295,9 +311,11 @@ export const createManualPaymentIntent = async (token, amountExpected) => {
     paymentMethod: "momo",
     provider: "manual",
     reference: referenceCode,
-    description: `Manual MoMo payment for ${student.studentName}`,
+    description: plan
+      ? `Manual MoMo payment for ${student.studentName} (Plan: ${plan.planName})`
+      : `Manual MoMo payment for ${student.studentName}`,
     createdBy: student.createdBy || null,
-    paymentPlanId: activePlan?._id || null,
+    paymentPlanId: plan?._id || null,
   });
 
   return manualPayment;
@@ -314,12 +332,15 @@ export const confirmManualPayment = async (referenceCode, amountReceived, accoun
   }
 
   let payment = await Payment.findOne({ reference: manualPayment.referenceCode, status: "pending" });
+  const alreadySettled = Boolean(payment?.settlement?.appliedAt);
   if (payment) {
+    if (payment.status === "completed") return payment;
     payment.amount = amountReceived;
     payment.amountCharged = amountReceived;
     payment.amountCredited = amountReceived;
     payment.status = "completed";
     payment.completedAt = new Date();
+    payment.settlement = { ...(payment.settlement || {}), appliedAt: payment.settlement?.appliedAt || new Date(), reference: manualPayment.referenceCode };
     await payment.save();
   } else {
     payment = await Payment.create({
@@ -333,6 +354,7 @@ export const confirmManualPayment = async (referenceCode, amountReceived, accoun
       provider: "manual",
       status: "completed",
       completedAt: new Date(),
+      settlement: { appliedAt: new Date(), reference: manualPayment.referenceCode },
       paymentMethod: "cash",
       reference: manualPayment.referenceCode,
       receiptNumber: `RCP-MAN-${Date.now()}`,
@@ -341,14 +363,17 @@ export const confirmManualPayment = async (referenceCode, amountReceived, accoun
   }
 
   const student = await Student.findById(manualPayment.studentId);
-  student.totalPaid = (student.totalPaid || 0) + amountReceived;
-  student.balance = Math.max(0, (student.totalOwed || 0) - student.totalPaid);
-  await student.save();
+  if (!student) throw new ApiError("Student not found", 404, "NOT_FOUND");
 
-  const activePlan = await PaymentPlan.findOne({
-    studentId: student._id,
-    planStatus: "active",
-  });
+  if (!alreadySettled) {
+    student.totalPaid = (student.totalPaid || 0) + amountReceived;
+    student.balance = Math.max(0, (student.totalOwed || 0) - student.totalPaid);
+    await student.save();
+  }
+
+  const activePlan = payment.paymentPlanId
+    ? await PaymentPlan.findById(payment.paymentPlanId)
+    : await PaymentPlan.findOne({ studentId: student._id, planStatus: "active" });
   if (activePlan) {
     const { applyCompletedPaymentToPlan } = await import("./paymentPlan.service.js");
     await applyCompletedPaymentToPlan(payment);

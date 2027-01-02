@@ -108,7 +108,7 @@ export const generateReceiptPdf = async (payment = {}, { student, school } = {})
   const amount = Number(p.amount ?? 0);
   // Preview (buildReceiptHtml) totals logic — do not "fix" it.
   const totalFees = Number(p.totalFees ?? s.totalOwed ?? amount);
-  const amountAlreadyPaid = Number(s.totalPaid ?? p.paidToDate ?? 0);
+  const amountAlreadyPaid = Number(p.paidToDate ?? s.totalPaid ?? 0);
   const amountLeftToPay = Math.max(0, totalFees - amountAlreadyPaid);
   const amountPaidToday = amount;
   const balance = Math.max(0, amountLeftToPay - amountPaidToday);

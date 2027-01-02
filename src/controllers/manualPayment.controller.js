@@ -3,8 +3,8 @@ import { createManualPaymentIntent, confirmManualPayment, recordManualPayment } 
 import { resolveErrorMessage } from '../middleware/errorHandler.js';
 export const initiateManualPaymentController = async (req, res) => {
   try {
-    const { amount } = req.body;
-    const result = await createManualPaymentIntent(req.params.token, amount);
+    const { amount, paymentPlanId } = req.body;
+    const result = await createManualPaymentIntent(req.params.token, amount, { paymentPlanId });
     return res.status(201).json({ success: true, data: result });
   } catch (error) {
     return res.status(error.status || 500).json({ success: false, message: resolveErrorMessage(error) });
