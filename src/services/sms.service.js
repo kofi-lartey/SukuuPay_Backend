@@ -35,6 +35,7 @@ import { Student } from '../models/studentModel.js';
 import { Payment } from '../models/paymentModel.js';
 import { PaymentPlan } from '../models/paymentPlanModel.js';
 import { SmsMessage } from '../models/smsMessageModel.js';
+import { Term } from '../models/Term.js';
 import { SmsTemplate } from '../models/smsTemplateModel.js';
 import { SmsJob } from '../models/smsJobModel.js';
 import { SmsCreditTopUp } from '../models/smsCreditTopUpModel.js';
@@ -216,7 +217,7 @@ export const assertSchoolAccess = (user, schoolIdParam) => {
 /** Loads the school a send acts on, with the credential fields it needs. */
 const loadSchool = async (schoolId) => {
   const school = await School.findById(schoolId)
-    .select('name schoolCode sms.name sms.senderId sms.provider sms.balance sms.apiKey')
+    .select('name schoolCode academic sms.name sms.senderId sms.provider sms.balance sms.apiKey')
     .lean();
   if (!school) throw new ApiError('School not found', 404, 'SCHOOL_NOT_FOUND');
   return school;
@@ -411,23 +412,35 @@ const selectParents = (student, rule = 'primary', recipientIndex = 0) => {
 };
 
 /** The values a body may interpolate for one recipient. */
-const buildTokenValues = ({ student, parent, school, plan, term }) => {
+const resolveTermDates = async (schoolId, school) => {
+  const academic = school?.academic;
+  const yearMatch = /^(\d{4})(?:\/\d{4})?$/.exec(String(academic?.currentYear || '').trim());
+  const termMatch = /term\s*(\d+)/i.exec(String(academic?.currentTerm || '').trim());
+  if (!yearMatch || !termMatch) return { termStart: null, termEnd: null };
+  const termDoc = await Term.findOne({
+    schoolId,
+    year: Number(yearMatch[1]),
+    number: Number(termMatch[1]),
+    deletedAt: null,
+  }).lean();
+  return { termStart: termDoc?.start || null, termEnd: termDoc?.end || null };
+};
+
+const buildTokenValues = ({ student, parent, school, plan, term, termStart, termEnd }) => {
   const nextInstallment =
     plan?.installments?.find((i) => i.status === 'pending' || i.status === 'overdue') || null;
+
+  const pta = school?.academic?.ptaMeeting || {};
+  const format = (d) => (d ? formatAccraDate(d) : '');
 
   return {
     parentName: parent?.parentName || '',
     studentName: student?.studentName || '',
-    // The public pay link, not the raw token: the token is the secret that
-    // authorises the payment, and it never appears in a message body.
     studentId: student?.studentId || '',
     studentClass: student?.studentClass || '',
     balance: formatCedis(student?.balance ?? 0),
     totalOwed: formatCedis(student?.totalOwed ?? 0),
     amountPaid: formatCedis(student?.totalPaid ?? 0),
-    // The next tranche's date when there is a plan, the term deadline when there
-    // is not. A due date in a reminder is a date the parent can act on, and the
-    // term deadline is the one every Ghanaian school already publishes.
     dueDate: nextInstallment?.dueDate
       ? formatAccraDate(nextInstallment.dueDate)
       : student?.deadline
@@ -435,11 +448,23 @@ const buildTokenValues = ({ student, parent, school, plan, term }) => {
         : '',
     schoolName: school?.name || '',
     payLink: student?.payLink || '',
-    term: term || '',
-    // School contact number for queries
+    term: term || school?.academic?.currentTerm || '',
     schoolPhone: school?.phone || '',
-    // Mobile money number for manual payments (from school's payment config)
     momoNumber: school?.payment?.momoMerchantId || school?.phone || '',
+    ptaDate: format(pta.date),
+    ptaTime: pta.time || '',
+    ptaVenue: pta.venue || '',
+    agenda: pta.agenda || '',
+    resumptionDate: format(termStart),
+    reportingTime: school?.academic?.reportingTime || '7:30 AM',
+    termStartDate: format(termStart),
+    termEndDate: format(termEnd),
+    alertTitle: '',
+    alertBody: '',
+    actionRequired: '',
+    contactPhone: school?.phone || '',
+    title: '',
+    date: formatAccraDate(new Date()),
   };
 };
 
@@ -522,6 +547,8 @@ const buildAudienceFilter = (schoolId, audience) => {
  */
 export const resolveAudience = async (schoolId, audience, { school, limit = LIMITS.MAX_SMS_JOB_BATCH } = {}) => {
   const resolvedSchool = school || (await loadSchool(schoolId));
+
+  const { termStart, termEnd } = await resolveTermDates(schoolId, resolvedSchool);
 
   let studentFilter = buildAudienceFilter(schoolId, audience);
   let planByStudent = new Map();
@@ -646,7 +673,9 @@ export const resolveAudience = async (schoolId, audience, { school, limit = LIMI
       parent,
       school: resolvedSchool,
       plan,
-      term: resolvedSchool?.currentTerm,
+      term: resolvedSchool?.academic?.currentTerm,
+      termStart,
+      termEnd,
     });
 
     totalBalance += student.balance ?? 0;
@@ -764,8 +793,9 @@ export const previewSmsHandler = async (studentId, query, user) => {
   // Rendered against the real student when there is one, so the preview shows
   // the copy that parent will actually receive — including their own balance and
   // their own pay link, which is the part most worth checking before a send.
+  const { termStart, termEnd } = await resolveTermDates(school?._id, school);
   const rendered = parent
-    ? renderBody(body, buildTokenValues({ student, parent, school }))
+    ? renderBody(body, buildTokenValues({ student, parent, school, term: school?.academic?.currentTerm, termStart, termEnd }))
     : renderBody(body, { schoolName: school?.name || '' });
 
   const parts = countSmsParts(rendered);
@@ -909,7 +939,8 @@ export const sendSms = async (studentId, data, user, { idempotencyKey } = {}) =>
   }
 
   const parent = parents[0];
-  const values = buildTokenValues({ student, parent, school });
+  const { termStart, termEnd } = await resolveTermDates(schoolId, school);
+  const values = buildTokenValues({ student, parent, school, plan: null, term: school?.academic?.currentTerm, termStart, termEnd });
   const rendered = renderBody(body, values);
   const parts = countSmsParts(rendered);
 
@@ -1157,6 +1188,10 @@ export const createTemplate = async (data, user) => {
     name: data.name,
     description: data.description || '',
     category: data.category || 'custom',
+    type: data.type || data.category || 'custom',
+    priority: data.priority || 'normal',
+    defaultAudience: data.defaultAudience || 'all',
+    variables: Array.isArray(data.variables) ? data.variables : [],
     body: data.body,
     tokens,
     requiredTokens: data.requiredTokens || [],
@@ -1202,10 +1237,15 @@ export const updateTemplate = async (templateId, data, user) => {
     const tokens = assertTokensValid(data.body, { context: 'Template body' });
     template.body = data.body;
     template.tokens = tokens;
+    template.version = (template.version || 1) + 1;
   }
   if (data.name !== undefined) template.name = data.name;
   if (data.description !== undefined) template.description = data.description;
   if (data.category !== undefined) template.category = data.category;
+  if (data.type !== undefined) template.type = data.type;
+  if (data.priority !== undefined) template.priority = data.priority;
+  if (data.defaultAudience !== undefined) template.defaultAudience = data.defaultAudience;
+  if (data.variables !== undefined) template.variables = data.variables;
   if (data.requiredTokens !== undefined) template.requiredTokens = data.requiredTokens;
 
   template.updatedBy = user?._id || null;
@@ -1266,6 +1306,49 @@ export const deleteTemplate = async (templateId, user) => {
 };
 
 /** Renders a body against a named sample, for the composer's preview. */
+export const cloneTemplate = async (templateId, user) => {
+  const schoolId = resolveSchoolId(user);
+  if (!schoolId) throw new ApiError('No school in scope', 403, 'NO_SCHOOL_SCOPE');
+
+  const source = await SmsTemplate.findOne({
+    _id: templateId,
+    deletedAt: null,
+    $or: [{ schoolId: null }, { schoolId }],
+  }).lean();
+  if (!source) throw new ApiError('Template not found', 404, 'TEMPLATE_NOT_FOUND');
+
+  const key = slugifyKey(`${source.name} copy ${Date.now()}`);
+  const tokens = assertTokensValid(source.body, { context: 'Template body' });
+
+  const template = await SmsTemplate.create({
+    key,
+    name: `${source.name} (copy)`,
+    description: source.description || '',
+    category: source.category || 'custom',
+    type: source.type || 'custom',
+    priority: source.priority || 'normal',
+    defaultAudience: source.defaultAudience || 'all',
+    variables: source.variables || [],
+    body: source.body,
+    tokens,
+    requiredTokens: source.requiredTokens || [],
+    isPreset: false,
+    schoolId,
+    createdBy: user?._id || null,
+  });
+
+  await auditLog({
+    action: 'sms.template_clone',
+    entity: 'SmsTemplate',
+    entityId: template._id,
+    userId: user?._id,
+    schoolId,
+    meta: { sourceId: source._id, key },
+  });
+
+  return template.toJSON();
+};
+
 export const previewTemplate = async (data, user) => {
   const schoolId = resolveSchoolId(user, data.schoolId);
   if (!schoolId) throw new ApiError('No school in scope', 403, 'NO_SCHOOL_SCOPE');
@@ -1288,6 +1371,7 @@ export const previewTemplate = async (data, user) => {
   // preview must not require a real student to exist, and must not leak one
   // parent's details into a screen a third party might be looking at.
   const school = await loadSchool(schoolId);
+  const pta = school?.academic?.ptaMeeting || {};
   const values = {
     parentName: data.sample?.parentName ?? 'Mr. Mensah',
     studentName: data.sample?.studentName ?? 'Kwame Mensah',
@@ -1299,6 +1383,22 @@ export const previewTemplate = async (data, user) => {
     schoolName: data.sample?.schoolName ?? school.name,
     payLink: data.sample?.payLink ?? 'https://sukuupay.com/pay/STU-8F3K9D2L',
     term: data.sample?.term ?? 'Term 1',
+    momoNumber: data.sample?.momoNumber ?? (school?.payment?.momoMerchantId || school?.phone || ''),
+    schoolPhone: data.sample?.schoolPhone ?? (school?.phone || ''),
+    ptaDate: data.sample?.ptaDate ?? (pta.date ? formatAccraDate(pta.date) : '15 Jan 2026'),
+    ptaTime: data.sample?.ptaTime ?? (pta.time || '10:00 AM'),
+    ptaVenue: data.sample?.ptaVenue ?? (pta.venue || 'School Hall'),
+    agenda: data.sample?.agenda ?? (pta.agenda || 'Term fees & welfare'),
+    resumptionDate: data.sample?.resumptionDate ?? '',
+    reportingTime: data.sample?.reportingTime ?? (school?.academic?.reportingTime || '7:30 AM'),
+    termStartDate: data.sample?.termStartDate ?? '',
+    termEndDate: data.sample?.termEndDate ?? '',
+    alertTitle: data.sample?.alertTitle ?? 'School Closure',
+    alertBody: data.sample?.alertBody ?? 'Heavy rains expected.',
+    actionRequired: data.sample?.actionRequired ?? 'Collect children early',
+    contactPhone: data.sample?.contactPhone ?? (school?.phone || ''),
+    title: data.sample?.title ?? 'Notice',
+    date: data.sample?.date ?? formatAccraDate(new Date()),
   };
 
   const rendered = renderBody(body, values);
@@ -1367,6 +1467,13 @@ export const bulkSendSms = async (data, user, { idempotencyKey } = {}) => {
     { school, limit: data.maxRecipients || LIMITS.MAX_SMS_JOB_BATCH }
   );
 
+  const variables = (data.variables && typeof data.variables === 'object' && !Array.isArray(data.variables))
+    ? data.variables
+    : {};
+  for (const recipient of recipients) {
+    recipient.values = { ...(recipient.values || {}), ...variables };
+  }
+
   if (!recipients.length) {
     throw new ApiError(
       'No parents matched this audience. Widen the filters, or fix the parent numbers on the students who matched — an unusable number is counted separately for exactly this reason.',
@@ -1416,9 +1523,13 @@ export const bulkSendSms = async (data, user, { idempotencyKey } = {}) => {
     schoolId,
     body,
     templateId: data.templateId || null,
+    templateVersion: template?.version || null,
     category,
+    priority: data.priority || template?.priority || 'normal',
+    emergency: Boolean(data.emergency),
     audienceType: data.audience.type,
     filters: data.audience,
+    variables,
     status: isFuture ? 'scheduled' : 'queued',
     recipientsResolved: recipients.length,
     recipientsSkipped: recipients.length === total ? 0 : total - recipients.length,
@@ -1509,6 +1620,28 @@ export const processSmsJob = async (jobId, { batchSize = 25 } = {}) => {
   await job.save();
 
   const school = await loadSchool(job.schoolId);
+
+  // Resolve PTA meeting details and term dates from school/term records so
+  // template tokens render even when no variables were supplied at send time.
+  const pta = school?.academic?.ptaMeeting || {};
+  const format = (d) => (d ? formatAccraDate(d) : '');
+  let termStart = null;
+  let termEnd = null;
+  const academic = school?.academic;
+  const yearMatch = /^(\d{4})(?:\/\d{4})?$/.exec(String(academic?.currentYear || '').trim());
+  const termMatch = /term\s*(\d+)/i.exec(String(academic?.currentTerm || '').trim());
+  if (yearMatch && termMatch) {
+    const termDoc = await Term.findOne({
+      schoolId: job.schoolId,
+      year: Number(yearMatch[1]),
+      number: Number(termMatch[1]),
+      deletedAt: null,
+    }).lean();
+    if (termDoc) {
+      termStart = termDoc.start;
+      termEnd = termDoc.end;
+    }
+  }
   const snapshot = await SmsJob.findById(job._id).select('+recipientsSnapshot').lean();
   const recipients = snapshot?.recipientsSnapshot || [];
 
@@ -1532,19 +1665,31 @@ export const processSmsJob = async (jobId, { batchSize = 25 } = {}) => {
     }
 
     const batch = recipients.slice(offset, offset + batchSize);
-    const rendered = batch.map((recipient) => ({
-      recipient,
-      message: renderBody(job.body, {
-        parentName: recipient.parentName,
-        studentName: recipient.studentName,
-        studentClass: recipient.studentClass,
-        balance: formatCedis(recipient.balance ?? 0),
-        amountPaid: formatCedis(recipient.amountPaid ?? 0),
-        dueDate: recipient.dueDate ? formatAccraDate(recipient.dueDate) : '',
-        schoolName: school.name,
-        payLink: recipient.payLink,
-      }),
-    }));
+      const rendered = batch.map((recipient) => ({
+        recipient,
+        message: renderBody(job.body, {
+          parentName: recipient.parentName,
+          studentName: recipient.studentName,
+          studentClass: recipient.studentClass,
+          balance: formatCedis(recipient.balance ?? 0),
+          amountPaid: formatCedis(recipient.amountPaid ?? 0),
+          dueDate: recipient.dueDate ? formatAccraDate(recipient.dueDate) : '',
+          schoolName: school.name,
+          payLink: recipient.payLink,
+          ptaDate: format(pta.date),
+          ptaTime: pta.time || '',
+          ptaVenue: pta.venue || '',
+          agenda: pta.agenda || '',
+          resumptionDate: format(termStart),
+          reportingTime: school?.academic?.reportingTime || '7:30 AM',
+          termStartDate: format(termStart),
+          termEndDate: format(termEnd),
+          contactPhone: school?.phone || '',
+          title: '',
+          date: formatAccraDate(new Date()),
+          ...(job.variables || {}),
+        }),
+      }));
 
     const batchWidth = rendered.reduce((max, entry) => Math.max(max, countSmsParts(entry.message)), 1);
     widestRender = Math.max(widestRender, batchWidth);
@@ -1660,7 +1805,7 @@ export const drainSmsQueue = async ({ limit = 5, batchSize = 25 } = {}) => {
       $or: [{ scheduledAt: null }, { scheduledAt: { $lte: new Date() } }],
       deletedAt: null,
     })
-      .sort({ createdAt: 1 })
+      .sort({ priority: 1, createdAt: 1 })
       .limit(limit)
       .select('_id')
       .lean();

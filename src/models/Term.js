@@ -32,15 +32,50 @@ const termSchema = new mongoose.Schema(
     end: { type: Date, default: null },
 
     /**
+     * Total number of weeks that make up this term. Drives the weekly
+     * lesson-plan grid, grading-period windows and automated scheduling.
+     */
+    durationWeeks: { type: Number, default: 13, min: 1, max: 24 },
+
+    /**
      * The weeks that make up the term, each with its number within the term
      * and the date that week ends on. Drives the weekly lesson-plan grid.
      */
     weeks: [
       {
-        number: { type: Number, required: true, min: 1, max: 14 },
+        number: { type: Number, required: true, min: 1, max: 24 },
         endingDate: { type: Date, required: true },
       },
     ],
+
+    /**
+     * Grading periods (class assessment, mid-term, end-of-term, etc.) expressed
+     * as week ranges within this term. `dueDate` is the deadline for entering
+     * marks for that window.
+     */
+    gradingPeriods: [
+      {
+        key: { type: String, required: true, trim: true },
+        name: { type: String, required: true, trim: true },
+        startWeek: { type: Number, required: true, min: 1, max: 24 },
+        endWeek: { type: Number, required: true, min: 1, max: 24 },
+        dueDate: { type: Date, default: null },
+        weight: { type: Number, default: 0, min: 0, max: 100 },
+      },
+    ],
+
+    /** Week numbers that contain no instruction (breaks/holidays). */
+    holidayWeeks: { type: [Number], default: [] },
+
+    /** How `weeks[]` was produced. */
+    weekGenerationMode: {
+      type: String,
+      enum: ['manual', 'auto'],
+      default: 'manual',
+    },
+
+    /** When report cards for this term are released. */
+    reportCardReleaseDate: { type: Date, default: null },
 
     /**
      * The term the school is currently running. Exactly one per school is

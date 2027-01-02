@@ -1,12 +1,27 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import {
-  extractTokens,
-  renderBody,
-  countSmsParts,
-  estimateCost,
-  assertTokensValid,
-} from '../src/services/sms.service.js';
+import test, { after, describe, mock } from 'node:test';
+import { extractTokens, renderBody, countSmsParts, estimateCost, assertTokensValid, previewTemplate } from '../src/services/sms.service.js';
+import { School } from '../src/models/schoolModel.js';
+
+const fakeSchool = {
+  _id: '64b000000000000000000001',
+  name: 'Prampram Bole D/A',
+  sms: { provider: 'arke', senderId: 'SukuuPay' },
+  academic: {
+    ptaMeeting: {
+      date: new Date('2027-01-10T00:00:00.000Z'),
+      time: '7:30 AM',
+      venue: 'School Hall',
+      agenda: 'Attitude of wards',
+    },
+    currentTerm: 'Term 2',
+    currentYear: '2026/2027',
+  },
+};
+
+const fakeSchoolQuery = {
+  select: () => ({ lean: () => Promise.resolve(fakeSchool) }),
+};
 
 test('token extraction deduplicates and keeps first-appearance order', () => {
   assert.deepEqual(extractTokens('Hi {parentName}, {studentName} owes {balance} (of {balance})'), [
@@ -64,4 +79,31 @@ test('a non-GSM-7 character halves the characters per segment', () => {
 test('estimated cost is segments times recipients', () => {
   assert.equal(estimateCost('a'.repeat(400), 87), 3 * 87);
   assert.equal(estimateCost('short', 10), 10);
+});
+
+// Regression: a school's `academic.ptaMeeting` is what fills the PTA tokens.
+// `loadSchool` used to project only `name`/`schoolCode`/`sms.*`, so every bulk
+// send and preview rendered `{ptaDate}`, `{ptaTime}`, `{ptaVenue}` and `{agenda}`
+// as literal text on the handset. The projection now carries `academic`, so the
+// preview renders the real meeting details.
+describe('PTA token rendering', () => {
+  after(() => mock.restoreAll());
+
+  test('previewTemplate renders the school\'s PTA meeting details', async () => {
+    mock.method(School, 'findById', () => fakeSchoolQuery);
+
+    const result = await previewTemplate(
+      {
+        body: 'Dear {parentName}, {schoolName} invites you to a PTA meeting on {ptaDate} at {ptaTime}, {ptaVenue}. Agenda: {agenda}. Hope to see you.',
+        sample: { parentName: 'Sir Pop' },
+      },
+      { _id: '64b000000000000000000002', role: 'school_admin', schoolId: '64b000000000000000000001' }
+    );
+
+    assert.equal(
+      result.rendered,
+      'Dear Sir Pop, Prampram Bole D/A invites you to a PTA meeting on 10 Jan 2027 at 7:30 AM, School Hall. Agenda: Attitude of wards. Hope to see you.'
+    );
+    assert.deepEqual(result.unresolvedTokens, []);
+  });
 });

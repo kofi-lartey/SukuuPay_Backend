@@ -370,6 +370,15 @@ const templateBody = Joi.object({
 
   description: Joi.string().trim().max(300).optional(),
   category: Joi.string().valid(...SMS_CATEGORIES).default('custom'),
+  type: Joi.string().valid('fee_reminder','pta_meeting','school_reopening','emergency_alert','general_announcement','custom').optional(),
+  priority: Joi.string().valid('normal','high','emergency').optional(),
+  defaultAudience: Joi.string().valid(...SMS_AUDIENCE_TYPES).optional(),
+  variables: Joi.array().items(Joi.object({
+    key: Joi.string().trim().min(1).max(40).required(),
+    label: Joi.string().trim().min(1).max(80).required(),
+    required: Joi.boolean().optional(),
+    defaultValue: Joi.string().trim().max(200).optional(),
+  })).optional(),
   body: messageBody.required(),
 
   schoolId: Joi.string().optional(),
@@ -398,6 +407,15 @@ export const updateTemplateSchema = Joi.object({
   name: Joi.string().trim().min(1).max(120).optional(),
   description: Joi.string().trim().max(300).optional(),
   category: Joi.string().valid(...SMS_CATEGORIES).optional(),
+  type: Joi.string().valid('fee_reminder','pta_meeting','school_reopening','emergency_alert','general_announcement','custom').optional(),
+  priority: Joi.string().valid('normal','high','emergency').optional(),
+  defaultAudience: Joi.string().valid(...SMS_AUDIENCE_TYPES).optional(),
+  variables: Joi.array().items(Joi.object({
+    key: Joi.string().trim().min(1).max(40).required(),
+    label: Joi.string().trim().min(1).max(80).required(),
+    required: Joi.boolean().optional(),
+    defaultValue: Joi.string().trim().max(200).optional(),
+  })).optional(),
   body: messageBody.optional(),
   requiredTokens: Joi.array()
     .items(Joi.string().valid(...SMS_TOKENS))

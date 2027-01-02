@@ -271,6 +271,20 @@ export const updateTermController = async (req, res) => {
   }
 };
 
+export const updateTermDurationController = async (req, res) => {
+  try {
+    const result = await updateTerm(req.user.schoolId, req.params.id, req.user._id, req.body);
+    return res.status(200).json({ success: true, message: "Term duration updated", data: result });
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      success: false,
+      message: resolveErrorMessage(error),
+      ...(error.code ? { code: error.code } : {}),
+      ...(error.meta ? { meta: error.meta } : {}),
+    });
+  }
+};
+
 export const addWeekController = async (req, res) => {
   try {
     const result = await addWeek(req.user.schoolId, req.params.termId, req.user._id, req.body);

@@ -100,6 +100,18 @@ export const termBodySchema = Joi.object({
   start: Joi.date().iso().required(),
   end: Joi.date().iso().required(),
   isCurrent: Joi.boolean().optional(),
+  durationWeeks: Joi.number().integer().min(1).max(24).optional(),
+  gradingPeriods: Joi.array().items(Joi.object({
+    key: Joi.string().trim().min(1).max(40).required(),
+    name: Joi.string().trim().min(1).max(80).required(),
+    startWeek: Joi.number().integer().min(1).max(24).required(),
+    endWeek: Joi.number().integer().min(1).max(24).required(),
+    dueDate: Joi.date().iso().optional(),
+    weight: Joi.number().min(0).max(100).optional(),
+  })).optional(),
+  holidayWeeks: Joi.array().items(Joi.number().integer().min(1).max(24)).optional(),
+  weekGenerationMode: Joi.string().valid('manual', 'auto').optional(),
+  reportCardReleaseDate: Joi.date().iso().optional(),
 });
 
 /**
@@ -107,7 +119,7 @@ export const termBodySchema = Joi.object({
  * capped by an ending date.
  */
 export const weekBodySchema = Joi.object({
-  number: Joi.number().integer().min(1).max(14).required(),
+  number: Joi.number().integer().min(1).max(24).required(),
   endingDate: Joi.date().iso().required(),
 });
 
@@ -134,6 +146,28 @@ export const subjectTeacherAssignSchema = Joi.object({
  * A single ObjectId supplied through a URL param — used to address one lesson
  * plan, term, week, subject or assignment by id.
  */
+export const termDurationSchema = Joi.object({
+  durationWeeks: Joi.number().integer().min(1).max(24).optional(),
+  start: Joi.date().iso().optional(),
+  end: Joi.date().iso().optional(),
+  gradingPeriods: Joi.array().items(Joi.object({
+    key: Joi.string().trim().min(1).max(40).required(),
+    name: Joi.string().trim().min(1).max(80).required(),
+    startWeek: Joi.number().integer().min(1).max(24).required(),
+    endWeek: Joi.number().integer().min(1).max(24).required(),
+    dueDate: Joi.date().iso().optional(),
+    weight: Joi.number().min(0).max(100).optional(),
+  })).optional(),
+  holidayWeeks: Joi.array().items(Joi.number().integer().min(1).max(24)).optional(),
+  weekGenerationMode: Joi.string().valid('manual', 'auto').optional(),
+  reportCardReleaseDate: Joi.date().iso().optional(),
+  isCurrent: Joi.boolean().optional(),
+}).min(1);
+
+/**
+ * A single ObjectId supplied through a URL param — used to address one lesson
+ * plan, term, week, subject or assignment by id.
+ */
 export const objectIdParamSchema = Joi.object({
-  id: Joi.string().pattern(OBJECT_ID).required(),
+  id: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required(),
 });

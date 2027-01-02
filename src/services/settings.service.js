@@ -61,6 +61,8 @@ export const getSchoolSettings = async (schoolId, requester) => {
       classes: school.academic?.classes || [],
       finalYearClasses: school.academic?.finalYearClasses || [],
       gradingSystem: school.academic?.gradingSystem || "WAEC",
+      ptaMeeting: school.academic?.ptaMeeting || null,
+      reportingTime: school.academic?.reportingTime || "7:30 AM",
     },
     sms: {
       provider: school.sms?.provider || "moolre",
@@ -158,6 +160,8 @@ export const updateSchoolSettings = async (schoolId, data, requester) => {
   if (updates.finalYearClasses !== undefined) school.academic.finalYearClasses = updates.finalYearClasses;
   if (updates.termsPerYear !== undefined) school.academic.termsPerYear = updates.termsPerYear;
   if (updates.gradingSystem !== undefined) school.academic.gradingSystem = updates.gradingSystem;
+  if (updates.ptaMeeting !== undefined) school.academic.ptaMeeting = updates.ptaMeeting;
+  if (updates.reportingTime !== undefined) school.academic.reportingTime = updates.reportingTime;
 
   await school.save();
 

@@ -511,9 +511,37 @@ const schoolModel = new mongoose.Schema(
     },
 
     academic: {
-      currentTerm: { type: String, default: "" },
-      currentYear: { type: String, default: new Date().getFullYear().toString() },
-      termsPerYear: { type: Number, default: 3, min: 1, max: 4 },
+       currentTerm: { type: String, default: "" },
+       currentYear: { type: String, default: new Date().getFullYear().toString() },
+       termsPerYear: { type: Number, default: 3, min: 1, max: 4 },
+       // School-wide PTA meeting details used to render PTA SMS templates.
+       ptaMeeting: {
+         date: { type: Date, default: null },
+         time: { type: String, default: '', trim: true, maxlength: 40 },
+         venue: { type: String, default: '', trim: true, maxlength: 120 },
+         agenda: { type: String, default: '', trim: true, maxlength: 300 },
+       },
+       // Default reporting time used in reopening notices.
+       reportingTime: { type: String, default: '7:30 AM', trim: true, maxlength: 40 },
+       defaultTermWeeks: { type: Number, default: 13, min: 1, max: 24 },
+       defaultTermWeeks: { type: Number, default: 13, min: 1, max: 24 },
+       defaultGradingPeriods: {
+         type: [
+           {
+             key: { type: String, required: true, trim: true },
+             name: { type: String, required: true, trim: true },
+             startWeek: { type: Number, required: true, min: 1, max: 24 },
+             endWeek: { type: Number, required: true, min: 1, max: 24 },
+             dueDate: { type: Date, default: null },
+             weight: { type: Number, default: 0, min: 0, max: 100 },
+           },
+         ],
+         default: () => [
+           { key: 'ca', name: 'Class Assessment', startWeek: 1, endWeek: 8, weight: 30 },
+           { key: 'final', name: 'End-of-Term Exam', startWeek: 9, endWeek: 12, weight: 70 },
+         ],
+       },
+       termStartDay: { type: String, enum: ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'], default: 'monday' },
       classes: [{ type: mongoose.Schema.Types.Mixed }],
       /**
        * The classes a student may graduate from. This is now REQUIRED —

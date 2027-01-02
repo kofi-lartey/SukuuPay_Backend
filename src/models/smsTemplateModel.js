@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { SMS_CATEGORIES, SMS_TOKENS } from '../config/constants.js';
+import { SMS_AUDIENCE_TYPES, SMS_CATEGORIES, SMS_TOKENS } from '../config/constants.js';
 
 /**
  * A reusable fee-reminder body.
@@ -99,12 +99,46 @@ const smsTemplateSchema = new mongoose.Schema(
       default: null,
     },
 
-    schoolId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'School',
-      default: null,
+    // High-level message type used for filtering/deployment.
+    type: {
+      type: String,
+      enum: [
+        'fee_reminder',
+        'pta_meeting',
+        'school_reopening',
+        'emergency_alert',
+        'general_announcement',
+        'custom',
+      ],
+      default: 'custom',
       index: true,
     },
+
+    priority: {
+      type: String,
+      enum: ['normal', 'high', 'emergency'],
+      default: 'normal',
+      index: true,
+    },
+
+    defaultAudience: {
+      type: String,
+      enum: SMS_AUDIENCE_TYPES,
+      default: 'all',
+    },
+
+    variables: [
+      {
+        key: { type: String, required: true, trim: true },
+        label: { type: String, required: true, trim: true },
+        required: { type: Boolean, default: false },
+        defaultValue: { type: String, default: '' },
+      },
+    ],
+
+    isSystem: { type: Boolean, default: false, index: true },
+
+    version: { type: Number, default: 1 },
 
     // A soft delete rather than a removal: a `SmsMessage` references the
     // template it was rendered from, and that link has to keep resolving for

@@ -12,6 +12,7 @@ import {
   listSmsMessages,
   listTemplates,
   createTemplate,
+  cloneTemplate,
   updateTemplate,
   deleteTemplate,
   previewTemplate,
@@ -307,6 +308,23 @@ export const createTemplateController = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: 'Template created successfully',
+      data: template,
+    });
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      success: false,
+      message: resolveErrorMessage(error),
+      code: error.code,
+    });
+  }
+};
+
+export const cloneTemplateController = async (req, res) => {
+  try {
+    const template = await cloneTemplate(req.params.templateId, req.user);
+    return res.status(201).json({
+      success: true,
+      message: 'Template cloned successfully',
       data: template,
     });
   } catch (error) {

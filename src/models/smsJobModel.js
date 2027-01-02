@@ -43,6 +43,17 @@ const smsJobSchema = new mongoose.Schema(
       default: null,
     },
 
+    templateVersion: { type: Number, default: null },
+
+    priority: {
+      type: String,
+      enum: ['normal', 'high', 'emergency'],
+      default: 'normal',
+      index: true,
+    },
+
+    emergency: { type: Boolean, default: false, index: true },
+
     category: {
       type: String,
       enum: SMS_CATEGORIES,
@@ -60,10 +71,9 @@ const smsJobSchema = new mongoose.Schema(
       required: true,
     },
 
-    // The resolved filter as the service applied it, not as the client sent it.
-    // Retained verbatim so the job is auditable and re-runnable; the free-form
-    // bag because a school's audience is a query, not a fixed set of fields.
-    filters: {
+    // Deployment variables substituted into the template at render time
+    // (e.g. PTA date/time). Stored so scheduled runs render identically.
+    variables: {
       type: mongoose.Schema.Types.Mixed,
       default: () => ({}),
     },

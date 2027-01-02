@@ -13,6 +13,7 @@ import {
   listSmsMessagesController,
   listTemplatesController,
   createTemplateController,
+  cloneTemplateController,
   updateTemplateController,
   deleteTemplateController,
   previewTemplateController,
@@ -251,6 +252,15 @@ smsRoute.post('/sms/templates/preview', authenticate, requireReader, validate(pr
 
 // POST /sms/templates — save a new template.
 smsRoute.post('/sms/templates', authenticate, requireSender, validate(createTemplateSchema), createTemplateController);
+
+// POST /sms/templates/:templateId/clone — copy a platform or school template.
+smsRoute.post(
+  '/sms/templates/:templateId/clone',
+  authenticate,
+  requireSender,
+  validate(templateParamSchema, 'params'),
+  cloneTemplateController
+);
 
 // PATCH /sms/templates/:templateId — edit one.
 smsRoute.patch(

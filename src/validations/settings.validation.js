@@ -35,6 +35,13 @@ export const updateSettingsSchema = Joi.object({
   gradingSystem: Joi.string()
     .valid("WAEC", "IB", "Cambridge", "Custom")
     .optional(),
+  ptaMeeting: Joi.object({
+    date: Joi.date().iso().allow(null).optional(),
+    time: Joi.string().trim().max(40).allow('').optional(),
+    venue: Joi.string().trim().max(120).allow('').optional(),
+    agenda: Joi.string().trim().max(300).allow('').optional(),
+  }).optional(),
+  reportingTime: Joi.string().trim().max(40).optional(),
 }).min(1);
 
 

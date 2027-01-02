@@ -617,6 +617,10 @@ export const SMS_CATEGORIES = [
   "installment_due",
   "announcement",
   "pta",
+  "pta_meeting",
+  "school_reopening",
+  "emergency_alert",
+  "general_announcement",
   "custom",
 ];
 
@@ -684,6 +688,34 @@ export const SMS_PRESET_TEMPLATES = [
     body: "Dear {parentName}, kindly settle the outstanding balance of GHC {balance} for {studentName} at {schoolName}. Payment link: {payLink}",
     requiredTokens: ["balance", "payLink"],
   },
+  {
+    key: "pta_meeting_notice",
+    name: "PTA Meeting Notice",
+    category: "pta_meeting",
+    body: "Dear {parentName}, the PTA of {schoolName} invites you to a meeting on {ptaDate} at {ptaTime}, {ptaVenue}. Agenda: {agenda}. Your attendance is important.",
+    requiredTokens: ["ptaDate", "ptaTime", "ptaVenue"],
+  },
+  {
+    key: "school_reopening",
+    name: "School Reopening",
+    category: "school_reopening",
+    body: "Dear {parentName}, {studentName} resumes school on {resumptionDate} at {reportingTime} for {term} at {schoolName}. Please ensure all fees are cleared. Term ends {termEndDate}.",
+    requiredTokens: ["resumptionDate", "reportingTime"],
+  },
+  {
+    key: "emergency_alert",
+    name: "Emergency Alert",
+    category: "emergency_alert",
+    body: "EMERGENCY: {schoolName}. {alertTitle}. {alertBody} Action required: {actionRequired}. Contact: {contactPhone}.",
+    requiredTokens: ["alertTitle", "alertBody"],
+  },
+  {
+    key: "general_announcement",
+    name: "General Announcement",
+    category: "general_announcement",
+    body: "Dear {parentName}, {schoolName} announces: {title}. {body} Date: {date}.",
+    requiredTokens: ["title", "body"],
+  },
 ];
 
 // The token vocabulary offered in the composer. A template may use any subset, and
@@ -700,6 +732,20 @@ export const SMS_TOKENS = [
   "term",
   "momoNumber",
   "schoolPhone",
+  "ptaDate",
+  "ptaTime",
+  "ptaVenue",
+  "agenda",
+  "resumptionDate",
+  "reportingTime",
+  "termStartDate",
+  "termEndDate",
+  "alertTitle",
+  "alertBody",
+  "actionRequired",
+  "contactPhone",
+  "title",
+  "date",
 ];
 
 // ── Limits ──

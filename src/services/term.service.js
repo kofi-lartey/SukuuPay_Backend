@@ -5,7 +5,32 @@ import { School } from "../models/schoolModel.js";
 import { log as auditLog } from "../utils/auditService.js";
 import { AUDIT_ACTIONS } from "../config/constants.js";
 
-/** Return the lesson-plan term identity configured in the school's calendar. */
+/** Generate `count` consecutive weekly entries starting from `startDate`. */
+const generateWeeks = (startDate, count, holidayWeeks = []) => {
+  const weeks = [];
+  const holidays = new Set((holidayWeeks || []).map(Number));
+  for (let i = 1; i <= count; i++) {
+    if (holidays.has(i)) continue;
+    const ending = new Date(startDate);
+    ending.setDate(ending.getDate() + i * 7 - 1);
+    weeks.push({ number: i, endingDate: ending });
+  }
+  return weeks;
+};
+
+/** Validate grading period ranges against a term duration. */
+export const validateGradingPeriods = (periods, durationWeeks) => {
+  if (!Array.isArray(periods)) return null;
+  for (const p of periods) {
+    if (p.startWeek < 1 || p.endWeek < p.startWeek) {
+      throw new ApiError('Invalid grading period range', 400, 'VALIDATION_ERROR');
+    }
+    if (durationWeeks && p.endWeek > durationWeeks) {
+      throw new ApiError('Grading period exceeds term duration', 400, 'VALIDATION_ERROR');
+    }
+  }
+  return periods;
+};
 export const getConfiguredTermIdentity = (academic = {}) => {
   const yearMatch = /^(\d{4})(?:\/\d{4})?$/.exec(
     String(academic.currentYear || "").trim()
@@ -105,7 +130,18 @@ export const listTerms = async (schoolId) => {
   }));
 };
 
-/** Fetch one live term by id, scoped to the school. */
+/** Maximum week number referenced by lesson plans for a term. */
+const getMaxReferencedWeek = async (schoolId, termId) => {
+  const doc = await LessonPlan.findOne({ schoolId, termId })
+    .sort({ weekNumber: -1 })
+    .select('weekNumber')
+    .lean();
+  return doc?.weekNumber || 0;
+};
+
+export const setTermDuration = async (schoolId, termId, actorUserId, updates) => {
+  return updateTerm(schoolId, termId, actorUserId, { ...updates, weekGenerationMode: updates.weekGenerationMode || 'auto' });
+};
 export const getTerm = async (schoolId, termId) => {
   const term = await Term.findOne({ _id: termId, schoolId, deletedAt: null });
   if (!term) throw new ApiError("Term not found", 404, "NOT_FOUND");
@@ -119,11 +155,12 @@ export const getTerm = async (schoolId, termId) => {
 export const createTerm = async (
   schoolId,
   actorUserId,
-  { year, number, start, end, isCurrent }
+  { year, number, start, end, isCurrent, durationWeeks, gradingPeriods, holidayWeeks, weekGenerationMode, reportCardReleaseDate }
 ) => {
   if (isCurrent) {
     await Term.updateMany({ schoolId, isCurrent: true }, { isCurrent: false });
   }
+  const resolvedDuration = durationWeeks || (Array.isArray(gradingPeriods) ? null : null);
   const term = new Term({
     schoolId,
     year,
@@ -131,7 +168,21 @@ export const createTerm = async (
     start,
     end,
     isCurrent: Boolean(isCurrent),
+    durationWeeks: durationWeeks ?? 13,
+    gradingPeriods: Array.isArray(gradingPeriods) ? gradingPeriods : [],
+    holidayWeeks: Array.isArray(holidayWeeks) ? holidayWeeks : [],
+    weekGenerationMode: weekGenerationMode || 'manual',
+    reportCardReleaseDate: reportCardReleaseDate || null,
   });
+  // Auto-generate weekly grid when a duration and start date are supplied.
+  if (weekGenerationMode === 'auto' && durationWeeks && start) {
+    const generated = generateWeeks(new Date(start), durationWeeks, holidayWeeks);
+    term.weeks = generated;
+    term.durationWeeks = durationWeeks;
+    term.end = generated.length
+      ? generated[generated.length - 1].endingDate
+      : end;
+  }
   await term.save();
   await auditLog({
     action: AUDIT_ACTIONS.SCHOOL_UPDATE,
@@ -139,7 +190,7 @@ export const createTerm = async (
     entityId: term._id,
     userId: actorUserId,
     schoolId,
-    meta: { year, number, isCurrent: term.isCurrent },
+    meta: { year, number, isCurrent: term.isCurrent, durationWeeks: term.durationWeeks },
   });
   return term;
 };
@@ -150,9 +201,39 @@ export const createTerm = async (
  */
 export const updateTerm = async (schoolId, termId, actorUserId, updates) => {
   const term = await getTerm(schoolId, termId);
-  const writable = ["year", "number", "start", "end", "isCurrent"];
+  const writable = [
+    "year", "number", "start", "end", "isCurrent",
+    "durationWeeks", "gradingPeriods", "holidayWeeks",
+    "weekGenerationMode", "reportCardReleaseDate",
+  ];
   for (const field of writable) {
     if (updates[field] !== undefined) term[field] = updates[field];
+  }
+  if (updates.gradingPeriods !== undefined) {
+    validateGradingPeriods(updates.gradingPeriods, term.durationWeeks);
+  }
+  // Regenerate weeks when duration/start/mode change requested.
+  if (
+    updates.weekGenerationMode === 'auto' &&
+    (updates.durationWeeks !== undefined || updates.start !== undefined || updates.holidayWeeks !== undefined)
+  ) {
+    const duration = term.durationWeeks || updates.durationWeeks;
+    const start = term.start || updates.start;
+    if (duration && start) {
+      // Refuse shrinking below referenced weeks.
+      const maxReferenced = await getMaxReferencedWeek(schoolId, termId);
+      if (duration < maxReferenced) {
+        throw new ApiError(
+          `Term duration cannot be less than week ${maxReferenced} which is referenced by lesson plans`,
+          409,
+          'WEEK_IN_USE'
+        );
+      }
+      term.weeks = generateWeeks(new Date(start), duration, term.holidayWeeks);
+      term.end = term.weeks.length
+        ? term.weeks[term.weeks.length - 1].endingDate
+        : term.end;
+    }
   }
   if (updates.isCurrent === true) {
     await Term.updateMany(
@@ -178,7 +259,7 @@ export const updateTerm = async (schoolId, termId, actorUserId, updates) => {
  */
 export const addWeek = async (schoolId, termId, actorUserId, { number, endingDate }) => {
   const term = await getTerm(schoolId, termId);
-  if (!Number.isInteger(number) || number < 1 || number > 14) {
+  if (!Number.isInteger(number) || number < 1 || number > 24) {
     throw new ApiError("Week number must be an integer between 1 and 14", 400, "VALIDATION_ERROR");
   }
   if (term.weeks.some((w) => w.number === number)) {

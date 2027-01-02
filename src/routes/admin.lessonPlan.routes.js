@@ -13,6 +13,7 @@ import {
   listTermsController,
   createTermController,
   updateTermController,
+  updateTermDurationController,
   addWeekController,
   updateWeekController,
   removeWeekController,
@@ -27,6 +28,7 @@ import {
   lessonPlanApproveSchema,
   lessonPlanReturnSchema,
   termBodySchema,
+  termDurationSchema,
   weekBodySchema,
   subjectBodySchema,
   objectIdParamSchema,
@@ -115,6 +117,15 @@ router.put(
   validate(objectIdParamSchema, "params"),
   validate(termBodySchema, "body"),
   updateTermController
+);
+
+router.put(
+  "/terms/:id/duration",
+  requireSchoolAdmin,
+  requireSchool,
+  validate(objectIdParamSchema, "params"),
+  validate(termDurationSchema, "body"),
+  updateTermDurationController
 );
 
 // ── Weeks inside a term ──
