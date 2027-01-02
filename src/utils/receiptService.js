@@ -348,43 +348,9 @@ export const generateReceiptPdf = async (payment = {}, { student, school } = {})
 
   y += 13.5; // 18px margin before totals
 
-  // ──────── 5. TOTALS BLOCK ────────
-  // right-aligned, 60% of content width.
-  ensureSpace(120);
-  const blockW = CONTENT_W * 0.6;
-  const blockX = PAGE_W - PAD_X - blockW;
-  const valueRight = PAGE_W - PAD_X;
-
-  const totals = [
-    ["TOTAL FEES", money(totalFees)],
-    ["AMOUNT ALREADY PAID", money(amountAlreadyPaid)],
-    ["AMOUNT LEFT TO PAY", money(amountLeftToPay)],
-    ["AMOUNT PAID TODAY", money(amountPaidToday)],
-    ["OUTSTANDING BALANCE", money(studentBalance)],
-  ];
-  for (const [lab, val] of totals) {
-    doc.font(uiFont(false)).fontSize(9).fillColor("#4a5a52");
-    doc.text(fitText(doc, lab, blockW * 0.6), blockX, y, { lineBreak: false });
-    doc.font(amtFont(false)).fontSize(9).fillColor("#4a5a52");
-    const vw = doc.widthOfString(val);
-    doc.text(val, valueRight - vw, y, { lineBreak: false });
-    y += lineH;
-  }
-  y += 4.5; // gap above balance band
-  const bandH = lineH;
-  doc.save().fillColor("#4a5a52").rect(blockX, y, blockW, bandH).fill().restore();
-  doc.font(uiFont(true)).fontSize(9).fillColor("#ffffff");
-  doc.text("REMAINING BALANCE", blockX + 6, y + 2, { lineBreak: false });
-  doc.font(amtFont(true)).fontSize(9).fillColor("#ffffff");
-  const bv = money(balance);
-  const bw = doc.widthOfString(bv);
-  doc.text(bv, valueRight - bw - 6, y + 2, { lineBreak: false });
-  y += bandH;
-
   // Payment history
   const history = Array.isArray(p.paymentHistory) ? p.paymentHistory : [];
   if (history.length) {
-    y += 13.5;
     ensureSpace(20 + history.length * 12);
     doc.font(uiFont(true)).fontSize(8.625).fillColor("#4a5a52");
     doc.text("Payment history", PAD_X, y, { lineBreak: false });
@@ -420,7 +386,41 @@ export const generateReceiptPdf = async (payment = {}, { student, school } = {})
     const rtw = doc.widthOfString(rt);
     doc.text(rt, PAD_X + CONTENT_W - rtw, y, { lineBreak: false });
     y += 11;
+    y += 13.5;
   }
+
+  // ──────── 5. TOTALS BLOCK ────────
+  // right-aligned, 60% of content width.
+  ensureSpace(120);
+  const blockW = CONTENT_W * 0.6;
+  const blockX = PAGE_W - PAD_X - blockW;
+  const valueRight = PAGE_W - PAD_X;
+
+  const totals = [
+    ["TOTAL FEES", money(totalFees)],
+    ["AMOUNT ALREADY PAID", money(amountAlreadyPaid)],
+    ["AMOUNT LEFT TO PAY", money(amountLeftToPay)],
+    ["AMOUNT PAID TODAY", money(amountPaidToday)],
+    ["OUTSTANDING BALANCE", money(studentBalance)],
+  ];
+  for (const [lab, val] of totals) {
+    doc.font(uiFont(false)).fontSize(9).fillColor("#4a5a52");
+    doc.text(fitText(doc, lab, blockW * 0.6), blockX, y, { lineBreak: false });
+    doc.font(amtFont(false)).fontSize(9).fillColor("#4a5a52");
+    const vw = doc.widthOfString(val);
+    doc.text(val, valueRight - vw, y, { lineBreak: false });
+    y += lineH;
+  }
+  y += 4.5; // gap above balance band
+  const bandH = lineH;
+  doc.save().fillColor("#4a5a52").rect(blockX, y, blockW, bandH).fill().restore();
+  doc.font(uiFont(true)).fontSize(9).fillColor("#ffffff");
+  doc.text("REMAINING BALANCE", blockX + 6, y + 2, { lineBreak: false });
+  doc.font(amtFont(true)).fontSize(9).fillColor("#ffffff");
+  const bv = money(balance);
+  const bw = doc.widthOfString(bv);
+  doc.text(bv, valueRight - bw - 6, y + 2, { lineBreak: false });
+  y += bandH;
 
   // ──────── 6. NOTES ────────
   y += 19.5; // 26px margin-top
